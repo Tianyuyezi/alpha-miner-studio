@@ -1,0 +1,103 @@
+{
+  "hardware": {
+    "os": "macOS-27.0.1-arm64-arm-64bit",
+    "machine": "arm64",
+    "processor": "arm",
+    "python_version": "3.12.12",
+    "cpu_count_logical": 8,
+    "total_ram_gb": 16.0
+  },
+  "overall_peak_rss_mb": 1176.03,
+  "stages": [
+    {
+      "stage_name": "1_download_clean_load",
+      "elapsed_seconds": 1.4606,
+      "rss_before_mb": 199.34,
+      "rss_after_mb": 916.77,
+      "peak_rss_mb": 1176.03,
+      "rows_processed": 3410126,
+      "throughput_rows_per_sec": 2334743.3,
+      "notes": "1 day(s), checksum_ok=True"
+    },
+    {
+      "stage_name": "2_order_inference_and_sensitivity",
+      "elapsed_seconds": 0.7384,
+      "rss_before_mb": 917.16,
+      "rss_after_mb": 1050.77,
+      "peak_rss_mb": 1176.03,
+      "rows_processed": 3410126,
+      "throughput_rows_per_sec": 4618263.8,
+      "notes": "448,476 inferred orders at 10ms + 7 gap sweeps"
+    },
+    {
+      "stage_name": "3_oracle_trade_engine",
+      "elapsed_seconds": 2.473,
+      "rss_before_mb": 1050.77,
+      "rss_after_mb": 632.5,
+      "peak_rss_mb": 1176.03,
+      "rows_processed": 86399,
+      "throughput_rows_per_sec": 34936.9,
+      "notes": "Modes A/B/C; DP trades=275, DP ceiling=2,689.6 bps"
+    },
+    {
+      "stage_name": "4_causal_features_and_regimes",
+      "elapsed_seconds": 1.1155,
+      "rss_before_mb": 632.86,
+      "rss_after_mb": 741.47,
+      "peak_rss_mb": 1176.03,
+      "rows_processed": 17159,
+      "throughput_rows_per_sec": 15382.3,
+      "notes": "510 columns across 12 causal windows"
+    },
+    {
+      "stage_name": "5_labels_dynamics_hard_negatives",
+      "elapsed_seconds": 2.4379,
+      "rss_before_mb": 741.47,
+      "rss_after_mb": 940.08,
+      "peak_rss_mb": 1176.03,
+      "rows_processed": 17159,
+      "throughput_rows_per_sec": 7038.4,
+      "notes": "train=9305, val=3300, test=4278, purged=264"
+    },
+    {
+      "stage_name": "6_future_contamination_audit",
+      "elapsed_seconds": 0.0469,
+      "rss_before_mb": 940.08,
+      "rss_after_mb": 932.31,
+      "peak_rss_mb": 1176.03,
+      "rows_processed": 72937,
+      "throughput_rows_per_sec": 1555159.9,
+      "notes": "PASSED=True, checked=509 features"
+    },
+    {
+      "stage_name": "7_alpha_discovery",
+      "elapsed_seconds": 10.9923,
+      "rss_before_mb": 932.34,
+      "rss_after_mb": 981.19,
+      "peak_rss_mb": 1176.03,
+      "rows_processed": 17159,
+      "throughput_rows_per_sec": 1561.0,
+      "notes": "candidates=16, passed_oos=0"
+    },
+    {
+      "stage_name": "8_rolling_forward_discovery",
+      "elapsed_seconds": 73.9364,
+      "rss_before_mb": 981.22,
+      "rss_after_mb": 612.98,
+      "peak_rss_mb": 1176.03,
+      "rows_processed": 17,
+      "throughput_rows_per_sec": 0.2,
+      "notes": "mode=intraday_rolling_single_day, folds=17"
+    },
+    {
+      "stage_name": "9_event_driven_backtest_and_stress",
+      "elapsed_seconds": 0.1762,
+      "rss_before_mb": 613.34,
+      "rss_after_mb": 635.14,
+      "peak_rss_mb": 1176.03,
+      "rows_processed": 4278,
+      "throughput_rows_per_sec": 24279.2,
+      "notes": "stress_cases=14"
+    }
+  ]
+}

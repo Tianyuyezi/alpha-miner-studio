@@ -1,0 +1,239 @@
+# Alpha Miner Configuration
+project:
+  name: "alpha_miner"
+  version: "0.1.0"
+  random_seed: 42
+
+data:
+  source: "binance_vision"
+  base_url: "https://data.binance.vision"
+  market: "futures_um"          # futures_um | futures_cm | spot
+  data_type: "trades"           # trades | aggTrades
+  symbol: "BTCUSDT"
+  # Leave date null to automatically pick the latest available complete UTC day
+  date: null
+  dates: []                     # Optional list of YYYY-MM-DD dates for multi-day rolling validation
+  raw_dir: "data/raw"
+  processed_dir: "data/processed"
+  features_dir: "data/features"
+  reports_dir: "reports"
+  experiments_dir: "experiments"
+  macro_calendar_path: "configs/macro_calendar.yaml"
+  cross_symbols:
+    - "ETHUSDT"
+    - "SOLUSDT"
+  quality:
+    max_price_jump_pct: 10.0    # Flag (do not delete) single-tick jumps > 10%
+    max_gap_ms: 5000            # Flag timestamp gaps > 5s
+    min_price: 0.0
+    min_quantity: 0.0
+
+order_inference:
+  default_gap_ms: 10
+  sensitivity_gaps_ms:
+    - 1
+    - 5
+    - 10
+    - 50
+    - 100
+    - 500
+    - 1000
+  max_id_gap: 100
+  max_price_change_bps: 50.0
+
+execution:
+  maker_fee_bps: 2.0
+  taker_fee_bps: 5.0
+  slippage_bps: 1.0
+  latency_ms: 100
+  position_notional: 1000.0
+  leverage: 1.0
+  max_concurrent_positions: 1
+  funding_rate_8h_bps: 1.0      # Approximate 8h funding rate (bps) prorated by holding time
+  fee_mode: "taker_taker"       # taker_taker | maker_taker | maker_maker
+
+oracle:
+  # Sampling cadence on the timeline for candidate entries (ms)
+  # 1000ms -> 86,400 decision points per 24h day (fast, low overlap, exact trade-level price lookup)
+  sample_interval_ms: 1000
+  holding_periods_seconds:
+    - 1
+    - 3
+    - 5
+    - 10
+    - 15
+    - 30
+    - 60
+    - 120
+    - 300
+    - 600
+  experimental_short_periods_ms:
+    - 100
+    - 500
+  primary_horizon_seconds: 60
+  dp_max_holding_seconds: 300
+  dp_cooldown_seconds: 5
+  dp_min_net_return_bps: 0.0
+  cost_scenarios:
+    - name: "zero_cost"
+      taker_fee_bps: 0.0
+      slippage_bps: 0.0
+      latency_ms: 0
+    - name: "vip_low_cost"
+      taker_fee_bps: 2.0
+      slippage_bps: 0.5
+      latency_ms: 50
+    - name: "baseline_default"
+      taker_fee_bps: 5.0
+      slippage_bps: 1.0
+      latency_ms: 100
+    - name: "conservative_high_cost"
+      taker_fee_bps: 5.0
+      slippage_bps: 2.0
+      latency_ms: 250
+
+features:
+  # Timeline grid spacing for vectorized causal feature computation (ms)
+  base_grid_ms: 100
+  # Lookback windows in ms (all strictly causal: [T - W, T])
+  feature_windows_ms:
+    - 100
+    - 500
+    - 1000
+    - 3000
+    - 5000
+    - 10000
+    - 15000
+    - 30000
+    - 60000
+    - 120000
+    - 300000
+    - 600000
+  large_trade_lookback_seconds: 3600   # Dynamic quantile threshold using strictly past trades
+  large_trade_quantile: 0.95
+  xlarge_trade_quantile: 0.99
+  epsilon: 1.0e-9
+
+dynamics:
+  lookback_seconds: 600
+  bucket_sizes_seconds:
+    - 10
+    - 30
+    - 60
+  n_clusters: 5
+  dtw_max_samples: 200
+
+labels:
+  # Triple Barrier Method parameters (evaluated on exact trade path after latency)
+  take_profit_bps: 20.0
+  stop_loss_bps: 15.0
+  max_holding_seconds: 60
+  # Sampling cadence for training dataset to reduce label overlap
+  dataset_sample_interval_seconds: 5
+  hard_negative_k: 5
+
+discovery:
+  min_trades_train: 25
+  min_trades_val: 10
+  max_factors_per_rule: 4
+  min_factors_per_rule: 2
+  top_single_factors: 25
+  optuna_trials: 40
+  train_ratio: 0.55
+  val_ratio: 0.20
+  test_ratio: 0.25
+  embargo_seconds: 600
+  n_splits: 4
+
+rolling:
+  training_windows_hours:
+    - 6
+    - 12
+    - 24
+    - 48
+    - 72
+  forward_test_windows_minutes:
+    - 15
+    - 30
+    - 60
+    - 120
+  # Intraday fallback when only 1 day is available
+  intraday_train_hours: 6
+  intraday_forward_minutes: 60
+
+backtest:
+  initial_capital: 10000.0
+  position_notional: 1000.0
+  cooldown_seconds: 5
+  stress_tests:
+    fee_multipliers: [1.0, 1.25, 1.5, 2.0]
+    slippage_multipliers: [1.0, 1.25, 1.5, 2.0]
+    latencies_ms: [100, 200, 500, 1000]
+    signal_drop_rates: [0.0, 0.1, 0.25]
+    fill_failure_rates: [0.0, 0.1, 0.25]
+
+v2_regime:
+  n_days: 10
+  # Multi-day feature evaluation cadence (seconds): 30s -> 28,800 bars over 10 days (fast, low overlap)
+  eval_interval_seconds: 30
+  # Dual execution cost profiles for side-by-side comparison
+  cost_profiles:
+    baseline_12bps:
+      taker_fee_bps: 5.0
+      maker_fee_bps: 2.0
+      slippage_bps: 1.0
+      latency_ms: 100
+      fee_mode: "taker_taker"
+    vip_4bps:
+      taker_fee_bps: 1.5
+      maker_fee_bps: 0.5
+      slippage_bps: 0.5
+      latency_ms: 50
+      fee_mode: "taker_taker"
+  # Strictly causal 4-regime classification thresholds
+  event_tps_zscore: 3.5
+  event_vol_expansion: 2.5
+  event_min_vol_1m_bps: 8.0
+  trend_min_er_15m: 0.28
+  trend_min_ret_15m_bps: 12.0
+  low_vol_max_vol_5m_bps: 10.0
+  # Regime-specific volatility-adaptive Triple Barrier horizons
+  horizons:
+    EVENT_SHOCK:
+      max_holding_seconds: 180
+      tp_vol_mult: 2.5
+      sl_vol_mult: 1.5
+      min_tp_bps: 25.0
+      min_sl_bps: 18.0
+      vol_col: "realized_vol_bps_60s"
+    UPTREND:
+      max_holding_seconds: 900
+      tp_vol_mult: 2.2
+      sl_vol_mult: 1.5
+      min_tp_bps: 35.0
+      min_sl_bps: 25.0
+      vol_col: "realized_vol_bps_300s"
+    DOWNTREND:
+      max_holding_seconds: 900
+      tp_vol_mult: 2.2
+      sl_vol_mult: 1.5
+      min_tp_bps: 35.0
+      min_sl_bps: 25.0
+      vol_col: "realized_vol_bps_300s"
+    LOW_VOL_RANGE:
+      max_holding_seconds: 300
+      tp_vol_mult: 2.0
+      sl_vol_mult: 1.5
+      min_tp_bps: 25.0
+      min_sl_bps: 18.0
+      vol_col: "realized_vol_bps_300s"
+  # Multi-day chronological split & rolling 24h validation
+  train_days_ratio: 0.55
+  val_days_ratio: 0.20
+  embargo_seconds: 1800
+  rolling_train_days: 3
+  rolling_forward_days: 1
+  optuna_trials: 35
+  min_trades_train: 20
+  min_trades_val: 8
+

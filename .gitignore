@@ -1,0 +1,47 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.nbc
+*.nbi
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+env/
+*.egg-info/
+dist/
+build/
+
+# Node / Frontend
+node_modules/
+frontend/dist/
+*.tsbuildinfo
+
+# Local Data Lakes, SQLite Databases, Trained Model Weights & Experiment Artifacts
+alpha_miner/data/
+alpha_miner/experiments/
+alpha_miner_studio/storage/
+*.parquet
+*.db
+*.db-shm
+*.db-wal
+*.sqlite*
+*.joblib
+*.pkl
+*.zip
+*.log
+
+# Secrets / Environment Files (never commit)
+.env
+.env.*
+*.pem
+*.key
