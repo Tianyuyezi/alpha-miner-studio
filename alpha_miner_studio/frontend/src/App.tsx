@@ -406,6 +406,33 @@ export default function App() {
     }
   };
 
+  const handleSelectVaultStrategy = async (vaultId: string, strategyName: string) => {
+    setLoadingEvoLive(true);
+    try {
+      const res = await api.selectHftVaultStrategy(vaultId, evoLiveSymbol);
+      setEvoLiveData(res);
+      msgApi.success(`已切换当前前向模拟执行策略：${strategyName}`);
+    } catch (e: any) {
+      msgApi.error(`切换策略失败: ${e.message}`);
+    } finally {
+      setLoadingEvoLive(false);
+    }
+  };
+
+  const handleRefreshVault5m = async () => {
+    setLoadingEvoLive(true);
+    try {
+      await api.refreshHftVault5m();
+      const lv = await api.getHftEvolverLive(evoLiveSymbol, false);
+      setEvoLiveData(lv);
+      msgApi.success("已基于最新实时 1m 数据湖刷新 5m/10m 策略库成绩（历史已存策略完整保留）");
+    } catch (e: any) {
+      msgApi.error(`刷新策略库失败: ${e.message}`);
+    } finally {
+      setLoadingEvoLive(false);
+    }
+  };
+
   const handleEvoLiveClose = async (pid: string) => {
     setLoadingEvoLive(true);
     try {
@@ -1938,13 +1965,140 @@ export default function App() {
                                 </Row>
                               </Card>
 
+                              {/* ==================== SECTION 0: PERSISTENT PROFITABLE STRATEGY VAULT (NEVER OVERWRITTEN!) ==================== */}
+                              <Card
+                                size="small"
+                                className="studio-card"
+                                title={
+                                  <Space wrap size={8}>
+                                    <Text strong style={{ color: "#f8fafc" }}>永久保存 · 稳定盈利策略库（每次 10 方向进化只增不删，历史最佳全保留）</Text>
+                                    <Tag color="gold">已永久保存 {lv?.vault?.total_saved ?? 0} 套盈利策略</Tag>
+                                    {lv?.active_strategy && (
+                                      <Tag color="success">当前选中: {lv.active_strategy.strategy_name}</Tag>
+                                    )}
+                                  </Space>
+                                }
+                                extra={
+                                  <Button size="small" icon={<ReloadOutlined />} loading={loadingEvoLive} onClick={handleRefreshVault5m}>
+                                    用最新数据复核 5m/10m 策略
+                                  </Button>
+                                }
+                              >
+                                <Table
+                                  size="small"
+                                  rowKey="vault_id"
+                                  dataSource={lv?.vault?.strategies || []}
+                                  pagination={false}
+                                  scroll={{ x: "max-content" }}
+                                  columns={[
+                                    {
+                                      title: "收录时间 (UTC)",
+                                      dataIndex: "created_at_utc",
+                                      width: 150,
+                                      className: "tabular-nums",
+                                      render: (t: string) => <Text type="secondary" style={{ fontSize: 11 }}>{t}</Text>,
+                                    },
+                                    {
+                                      title: "策略名称 / 类型",
+                                      dataIndex: "strategy_name",
+                                      width: 280,
+                                      render: (name: string, r: any) => (
+                                        <Space direction="vertical" size={0}>
+                                          <Space size={5} wrap>
+                                            <Text strong style={{ color: r.is_active ? "#00c896" : "#f1f5f9" }}>{name}</Text>
+                                            <Tag color={r.holding_label === "5分钟" ? "cyan" : r.holding_label === "10分钟" ? "blue" : "purple"} style={{ fontSize: 10, margin: 0 }}>
+                                              {r.holding_label}
+                                            </Tag>
+                                          </Space>
+                                          <Text type="secondary" style={{ fontSize: 11 }}>{r.desc}</Text>
+                                        </Space>
+                                      ),
+                                    },
+                                    {
+                                      title: "日均笔",
+                                      key: "tpd",
+                                      width: 68,
+                                      align: "right" as const,
+                                      className: "tabular-nums",
+                                      render: (_: any, r: any) => `${r.oos_metrics?.trades_per_day ?? 0}/天`,
+                                    },
+                                    {
+                                      title: "胜率",
+                                      key: "wr",
+                                      width: 60,
+                                      align: "right" as const,
+                                      className: "tabular-nums",
+                                      render: (_: any, r: any) => `${r.oos_metrics?.win_rate_pct ?? 0}%`,
+                                    },
+                                    {
+                                      title: "OOS毛收益",
+                                      key: "gr",
+                                      width: 82,
+                                      align: "right" as const,
+                                      render: (_: any, r: any) => <Text strong className="tabular-nums" style={{ color: valColor(r.oos_metrics?.avg_gross_bps) }}>{fmtSigned(r.oos_metrics?.avg_gross_bps, 2, "bp")}</Text>,
+                                    },
+                                    {
+                                      title: "抹茶0bp Maker",
+                                      key: "mk",
+                                      width: 115,
+                                      align: "right" as const,
+                                      render: (_: any, r: any) => (
+                                        <span className="tabular-nums" style={{ color: valColor(r.oos_metrics?.net_maker_0bp) }}>
+                                          <strong>{fmtSigned(r.oos_metrics?.net_maker_0bp, 2)}bp</strong>{" "}
+                                          <Text type="secondary" style={{ fontSize: 10 }}>(Sh {fmtSigned(r.oos_metrics?.sharpe_maker_0bp, 1)})</Text>
+                                        </span>
+                                      ),
+                                    },
+                                    {
+                                      title: "抹茶1bp Taker",
+                                      key: "tk",
+                                      width: 115,
+                                      align: "right" as const,
+                                      render: (_: any, r: any) => (
+                                        <span className="tabular-nums" style={{ color: valColor(r.oos_metrics?.net_taker_1bp) }}>
+                                          <strong>{fmtSigned(r.oos_metrics?.net_taker_1bp, 2)}bp</strong>{" "}
+                                          <Text type="secondary" style={{ fontSize: 10 }}>(Sh {fmtSigned(r.oos_metrics?.sharpe_taker_1bp, 1)})</Text>
+                                        </span>
+                                      ),
+                                    },
+                                    {
+                                      title: "最大回撤",
+                                      key: "dd",
+                                      width: 70,
+                                      align: "right" as const,
+                                      className: "tabular-nums",
+                                      render: (_: any, r: any) => `-${r.oos_metrics?.max_dd_pct ?? 0}%`,
+                                    },
+                                    {
+                                      title: "选择的策略",
+                                      key: "sel",
+                                      width: 122,
+                                      fixed: "right" as const,
+                                      render: (_: any, r: any) =>
+                                        r.is_active ? (
+                                          <Tag color="success" icon={<CheckCircleOutlined />} style={{ fontWeight: 600, margin: 0 }}>
+                                            当前执行中
+                                          </Tag>
+                                        ) : (
+                                          <Button size="small" type="primary" ghost loading={loadingEvoLive} onClick={() => handleSelectVaultStrategy(r.vault_id, r.strategy_name)}>
+                                            选为当前策略
+                                          </Button>
+                                        ),
+                                    },
+                                  ]}
+                                />
+                              </Card>
+
                               {/* ==================== SECTION A: LIVE MEXC+BINANCE FORWARD PAPER TRADING DESK ==================== */}
                               <Card
                                 size="small"
                                 className="studio-card"
                                 title={
                                   <Space wrap size={8}>
-                                    <Text strong style={{ color: "#f8fafc" }}>示范模拟验收台（抹茶盘口实时报价 + 24/7 前向真实记账）</Text>
+                                    <Text strong style={{ color: "#f8fafc" }}>示范模拟验收台</Text>
+                                    {lv?.active_strategy && (
+                                      <Tag color="purple">执行策略: {lv.active_strategy.strategy_name}</Tag>
+                                    )}
                                     {lv ? (
                                       lv.feed_source === "MEXC_BINANCE_1M_LIVE" ? (
                                         <Tag color="success">实时实盘 · 抹茶盘口 + 币安1m</Tag>
@@ -2064,11 +2218,11 @@ export default function App() {
                                                 </Text>
                                               </Row>
                                               <div style={{ marginTop: 6, fontSize: 11, color: "#94a3b8" }} className="tabular-nums">
-                                                <div>预测毛收益 多 <strong style={{ color: valColor(cs.pred_long_bps) }}>{fmtSigned(cs.pred_long_bps, 1)}</strong> · 空 <strong style={{ color: valColor(cs.pred_short_bps) }}>{fmtSigned(cs.pred_short_bps, 1)}</strong> bp (门槛 {cs.edge_threshold_bps})</div>
+                                                <div>{cs.metric_line || `多 ${fmtSigned(cs.pred_long_bps, 1)} · 空 ${fmtSigned(cs.pred_short_bps, 1)} bp`}</div>
                                                 {cs.mexc_live ? (
                                                   <div>抹茶价差 <strong style={{ color: "#38bdf8" }}>{cs.mexc_spread_bps}bp</strong> · 抹茶-币安 {fmtSigned(cs.mexc_bin_basis_bps, 2, "bp")} · 费率 {cs.mexc_funding_bps}bp</div>
                                                 ) : (
-                                                  <div>SL {cs.sl_price} (-{cs.sl_bps}bp) · TP {cs.tp_price} (+{cs.tp_bps}bp)</div>
+                                                  <div>SL {cs.sl_price} (-{cs.sl_bps}bp) · 持仓上限 {cs.max_hold_min ?? 120}m</div>
                                                 )}
                                                 <div>5m失衡 {cs.imbalance_5m} · CVD背离 {cs.cvd_div_60m} · 溢价Z {cs.perp_premium_z_24h}</div>
                                               </div>
@@ -2142,14 +2296,16 @@ export default function App() {
                                               scroll={{ x: 430 }}
                                               locale={{ emptyText: "当前空仓等待中（启动「前向示范模拟(60s)」后仅在信号达标时实时开仓）" }}
                                               columns={[
-                                                { title: "币种", dataIndex: "symbol", width: 70, render: (s: string) => <Text strong>{s.replace("USDT", "")}</Text> },
-                                                { title: "方向", dataIndex: "side", width: 54, render: (d: string) => <Tag color={d === "BUY" ? "green" : "red"}>{d}</Tag> },
-                                                { title: "开仓→现价", key: "px", width: 122, render: (_: any, r: any) => <span className="tabular-nums" style={{ fontSize: 11 }}>{r.entry_price}→{r.live_price}</span> },
-                                                { title: "净浮盈", dataIndex: "unrealized_bps", width: 72, align: "right" as const, render: (v: number) => <Text strong style={{ color: valColor(v) }}>{fmtSigned(v, 1, "bp")}</Text> },
+                                                { title: "时间", dataIndex: "entry_utc", width: 96, className: "tabular-nums" },
+                                                { title: "策略名称", dataIndex: "strategy_name", width: 120, ellipsis: true, render: (v: string, r: any) => <Tag color="purple" style={{ fontSize: 10, margin: 0 }}>{v || r.champion}</Tag> },
+                                                { title: "币种", dataIndex: "symbol", width: 64, render: (s: string) => <Text strong>{s.replace("USDT", "")}</Text> },
+                                                { title: "方向", dataIndex: "side", width: 52, render: (d: string) => <Tag color={d === "BUY" ? "green" : "red"}>{d}</Tag> },
+                                                { title: "开仓→现价", key: "px", width: 118, render: (_: any, r: any) => <span className="tabular-nums" style={{ fontSize: 11 }}>{r.entry_price}→{r.live_price}</span> },
+                                                { title: "净浮盈", dataIndex: "unrealized_bps", width: 70, align: "right" as const, render: (v: number) => <Text strong style={{ color: valColor(v) }}>{fmtSigned(v, 1, "bp")}</Text> },
                                                 {
                                                   title: "操作",
                                                   key: "op",
-                                                  width: 54,
+                                                  width: 50,
                                                   render: (_: any, r: any) => (
                                                     <Button size="small" type="link" danger style={{ padding: 0 }} onClick={() => handleEvoLiveClose(r.position_id)}>
                                                       平仓
@@ -2186,12 +2342,13 @@ export default function App() {
                                                 scroll={{ x: 430 }}
                                                 locale={{ emptyText: "示范模拟启动后尚未产生已平仓的真实前向成交（绝不用历史回放冒充）" }}
                                                 columns={[
-                                                  { title: "平仓 UTC", dataIndex: "exit_utc", width: 108, className: "tabular-nums" },
-                                                  { title: "标的", dataIndex: "symbol", width: 66, render: (s: string) => s.replace("USDT", "") },
-                                                  { title: "买卖", dataIndex: "side", width: 48, render: (d: string) => <Tag color={d === "BUY" ? "green" : "red"}>{d === "BUY" ? "买" : "卖"}</Tag> },
-                                                  { title: "退出", dataIndex: "exit_reason", width: 78, render: (e: string) => <Tag style={{ fontSize: 10 }}>{e}</Tag> },
-                                                  { title: "净(bp)", dataIndex: "net_bps", width: 66, align: "right" as const, render: (v: number) => <Text strong style={{ color: valColor(v) }}>{fmtSigned(v, 1)}</Text> },
-                                                  { title: "盈亏($)", dataIndex: "pnl_usd", width: 66, align: "right" as const, render: (v: number) => <span style={{ color: valColor(v) }}>{fmtSigned(v, 2)}</span> },
+                                                  { title: "平仓时间", dataIndex: "exit_utc", width: 108, className: "tabular-nums" },
+                                                  { title: "策略名称", dataIndex: "strategy_name", width: 130, ellipsis: true, render: (v: string, r: any) => <Tag color="purple" style={{ fontSize: 10, margin: 0 }}>{v || r.champion}</Tag> },
+                                                  { title: "标的", dataIndex: "symbol", width: 60, render: (s: string) => s.replace("USDT", "") },
+                                                  { title: "买卖", dataIndex: "side", width: 46, render: (d: string) => <Tag color={d === "BUY" ? "green" : "red"}>{d === "BUY" ? "买" : "卖"}</Tag> },
+                                                  { title: "退出", dataIndex: "exit_reason", width: 74, render: (e: string) => <Tag style={{ fontSize: 10 }}>{e}</Tag> },
+                                                  { title: "净(bp)", dataIndex: "net_bps", width: 64, align: "right" as const, render: (v: number) => <Text strong style={{ color: valColor(v) }}>{fmtSigned(v, 1)}</Text> },
+                                                  { title: "盈亏($)", dataIndex: "pnl_usd", width: 64, align: "right" as const, render: (v: number) => <span style={{ color: valColor(v) }}>{fmtSigned(v, 2)}</span> },
                                                 ]}
                                               />
                                             )}
@@ -2201,11 +2358,12 @@ export default function App() {
                                                 rowKey={(r: any, i) => `${r.ts_utc}_${i}`}
                                                 dataSource={pa?.audit_log || []}
                                                 pagination={{ pageSize: 4 }}
-                                                scroll={{ x: 430 }}
+                                                scroll={{ x: 520 }}
                                                 locale={{ emptyText: "点击「启动前向示范模拟(60s)」或「单次前向巡检」开始记录每分钟实时审计日志" }}
                                                 columns={[
-                                                  { title: "巡检时间", dataIndex: "ts_utc", width: 78, className: "tabular-nums" },
-                                                  { title: "最强信号预测", dataIndex: "top_signal", width: 185, ellipsis: true },
+                                                  { title: "时间 (UTC)", dataIndex: "ts_utc", width: 135, className: "tabular-nums" },
+                                                  { title: "选择的策略", dataIndex: "strategy_name", width: 145, ellipsis: true, render: (v: string) => <Tag color="purple" style={{ fontSize: 10, margin: 0 }}>{v || "-"}</Tag> },
+                                                  { title: "信号读数", dataIndex: "top_signal", width: 175, ellipsis: true },
                                                   { title: "执行结果", dataIndex: "result", ellipsis: true },
                                                 ]}
                                               />

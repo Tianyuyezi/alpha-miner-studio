@@ -35,6 +35,7 @@ from engine.hft.live_monitor import (
     reset_live_hft_paper,
     tick_live_hft_paper,
 )
+from engine.hft.strategy_vault import ensure_vault_seeded, select_vault_strategy
 from engine.news_intel.intel import classify_headline, fetch_free_live_crypto_news
 from engine.paper_trader.runner import PaperTradingEngine
 from engine.pipeline import run_studio_experiment
@@ -564,6 +565,25 @@ def api_hft_live_daemon_stop(symbol: str = Query("BTCUSDT")):
 @app.post("/api/hft/evolver/sync-data")
 def api_hft_sync_live_training_data():
     return sync_live_1m_training_lake()
+
+
+@app.get("/api/hft/vault")
+def api_hft_vault():
+    return ensure_vault_seeded(refresh_rules=False)
+
+
+@app.post("/api/hft/vault/select/{vault_id}")
+def api_hft_vault_select(vault_id: str, symbol: str = Query("BTCUSDT")):
+    try:
+        select_vault_strategy(vault_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    return get_live_hft_monitor(symbol=symbol, force_refresh=False)
+
+
+@app.post("/api/hft/vault/refresh-5m")
+def api_hft_vault_refresh_5m():
+    return ensure_vault_seeded(refresh_rules=True)
 
 
 # Serve built production React frontend if `frontend/dist` exists

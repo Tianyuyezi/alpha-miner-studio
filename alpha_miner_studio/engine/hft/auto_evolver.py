@@ -962,6 +962,12 @@ def run_60d_auto_evolution_experiment(
         "recent_trades": champion_trades[-100:][::-1],
     }
     EVOLVER_SUMMARY_PATH.write_text(json.dumps(summary, ensure_ascii=False), encoding="utf-8")
+    # Permanently archive profitable Champion into Strategy Vault (NEVER deleting prior winners!)
+    try:
+        from engine.hft.strategy_vault import archive_ml_champion_to_vault
+        archive_ml_champion_to_vault(summary, EVOLVER_CHAMPION_PATH)
+    except Exception:
+        pass
     return summary
 
 

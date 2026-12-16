@@ -381,3 +381,29 @@ def test_studio_15_hft_10dir_arena_and_live_1m_monitor():
     assert r_rs.status_code == 200
     assert np.isclose(r_rs.json()["paper_account"]["equity_usd"], 10000.0)
     assert len(r_rs.json()["live_paper_markers"]) == 0
+
+
+def test_studio_16_hft_strategy_vault_persistence_and_5m_selection():
+    from backend import app as backend_mod
+
+    client = TestClient(backend_mod.app)
+    r_v = client.get("/api/hft/vault")
+    assert r_v.status_code == 200
+    v = r_v.json()
+    ids = {s["vault_id"] for s in v["strategies"]}
+    assert "VAULT_HFT_5M_WICK_ABSORB" in ids
+    assert "VAULT_HFT_5M_XS_SNAPBACK" in ids
+    assert "VAULT_HFT_10M_HIGH_VOL" in ids
+    assert v["total_saved"] >= 4
+    # Every saved strategy must include timestamp, strategy_name & OOS metrics
+    for s in v["strategies"]:
+        assert s["created_at_utc"] and s["strategy_name"] and "oos_metrics" in s
+
+    # Select 5-minute Wick Absorb strategy and verify live forward engine switches cleanly without deleting prior strategies
+    r_sel = client.post("/api/hft/vault/select/VAULT_HFT_5M_WICK_ABSORB?symbol=BTCUSDT")
+    assert r_sel.status_code == 200
+    lv = r_sel.json()
+    assert lv["active_strategy"]["vault_id"] == "VAULT_HFT_5M_WICK_ABSORB"
+    assert lv["coin_signals"][0]["strategy_id"] == "VAULT_HFT_5M_WICK_ABSORB"
+    assert lv["coin_signals"][0]["max_hold_min"] == 5
+    assert lv["vault"]["total_saved"] == v["total_saved"]

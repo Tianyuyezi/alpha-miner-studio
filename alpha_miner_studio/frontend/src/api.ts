@@ -89,4 +89,9 @@ export const api = {
     request<any>(`/api/hft/evolver/live-daemon/stop?symbol=${encodeURIComponent(symbol)}`, { method: "POST" }),
   syncHftLiveTrainingData: () =>
     request<any>("/api/hft/evolver/sync-data", { method: "POST" }),
+  getHftVault: () => request<any>("/api/hft/vault"),
+  selectHftVaultStrategy: (vaultId: string, symbol = "BTCUSDT") =>
+    request<any>(`/api/hft/vault/select/${encodeURIComponent(vaultId)}?symbol=${encodeURIComponent(symbol)}`, { method: "POST" }),
+  refreshHftVault5m: () =>
+    request<any>("/api/hft/vault/refresh-5m", { method: "POST" }),
 };

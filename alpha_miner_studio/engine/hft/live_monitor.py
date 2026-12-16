@@ -26,6 +26,10 @@ from engine.hft.live_data_sync import (
     fetch_mexc_live_tickers,
     get_active_1m_training_parquet,
 )
+from engine.hft.strategy_vault import (
+    ensure_vault_seeded,
+    get_active_vault_strategy,
+)
 
 HFT_LIVE_SYMBOLS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT"]
 LIVE_PAPER_STATE_PATH = EVOLVER_DIR / "live_hft_paper.json"
@@ -182,9 +186,11 @@ def _compute_30_features_from_1m_bars(
             [np.clip(np.nan_to_num(b_map[f], nan=0.0, posinf=0.0, neginf=0.0), -5000.0, 5000.0) for f in BASE_1M_FEATURES]
             + [np.clip(np.nan_to_num(c, nan=0.0, posinf=0.0, neginf=0.0), -5000.0, 5000.0) for c in eng]
         )
+        wick_asym = ((np.minimum(op, cl) - lo) - (hi - np.maximum(op, cl))) / np.maximum(cl, 1e-9) * 10000.0
         out[sym] = {
             "ts": ts, "open": op, "high": hi, "low": lo, "close": cl,
-            "rv_60m_bps": rv60, "ret_15m_bps": ret15, "imbalance_5m": imb_5m,
+            "ret_5m_bps": ret5, "rv_15m_bps": rv15, "rv_60m_bps": rv60, "er_60m": er_60m,
+            "wick_asym": wick_asym, "ret_15m_bps": ret15, "imbalance_5m": imb_5m,
             "cvd_div_60m": cvd_div_60m, "perp_premium_z_24h": perp_prem_z, "cb_prem_z_24h": cb_prem_z,
             "X": X,
         }
@@ -279,9 +285,12 @@ def _load_fallback_parquet_bundle(tail_bars: int = 480) -> dict[str, Any]:
         ret15 = np.zeros(len(cl), dtype=np.float64)
         if len(cl) > 15:
             ret15[15:] = (cl[15:] / np.maximum(cl[:-15], 1e-9) - 1.0) * 10000.0
+        wick_asym = ((np.minimum(op, cl) - lo) - (hi - np.maximum(op, cl))) / np.maximum(cl, 1e-9) * 10000.0
         out[sym] = {
             "ts": ts, "open": op, "high": hi, "low": lo, "close": cl,
-            "rv_60m_bps": b_map["rv_60m_bps"], "ret_15m_bps": ret15, "imbalance_5m": b_map["imbalance_5m"],
+            "ret_5m_bps": b_map["ret_5m_bps"], "rv_15m_bps": b_map["rv_15m_bps"],
+            "rv_60m_bps": b_map["rv_60m_bps"], "er_60m": b_map["er_60m"],
+            "wick_asym": wick_asym, "ret_15m_bps": ret15, "imbalance_5m": b_map["imbalance_5m"],
             "cvd_div_60m": b_map["cvd_div_60m"], "perp_premium_z_24h": b_map["perp_premium_z_24h"],
             "cb_prem_z_24h": b_map["cb_prem_z_24h"], "X": X,
         }
@@ -346,10 +355,13 @@ def fetch_live_1m_bundle(force_refresh: bool = False) -> dict[str, Any]:
     return bundle
 
 
-def _load_champion_artifact() -> dict[str, Any]:
-    if not EVOLVER_CHAMPION_PATH.exists():
+def _load_champion_artifact(artifact_path: str = "") -> dict[str, Any]:
+    from pathlib import Path
+    target = Path(artifact_path) if artifact_path and Path(artifact_path).exists() else EVOLVER_CHAMPION_PATH
+    if not target.exists():
         run_60d_auto_evolution_experiment()
-    art = joblib.load(EVOLVER_CHAMPION_PATH)
+        target = EVOLVER_CHAMPION_PATH
+    art = joblib.load(target)
     if "exit_profile" not in art:
         art["exit_profile"] = "std_asym"
     if "edge_threshold_bps" not in art:
@@ -403,13 +415,26 @@ def _compute_sl_tp_bps(rv60_bps: float, exit_profile: str) -> tuple[float, float
     return sl_b, tp_b, arm_b, tr_b
 
 
-def _evaluate_coin_signals(bundle: dict[str, Any], art: dict[str, Any]) -> tuple[list[dict[str, Any]], dict[str, tuple[np.ndarray, np.ndarray]]]:
+def _evaluate_coin_signals(
+    bundle: dict[str, Any],
+    vault_strat: dict[str, Any],
+    art: dict[str, Any],
+) -> tuple[list[dict[str, Any]], dict[str, tuple[np.ndarray, np.ndarray]]]:
+    """Evaluate the currently selected Vault Strategy (5m Wick Absorb / 5m XS Snapback / 10m High-Vol / 2h ML Champion)."""
+    ekind = str(vault_strat.get("engine_kind", "ML_CHAMPION_JOBLIB"))
+    v_id = str(vault_strat.get("vault_id", ""))
+    v_name = str(vault_strat.get("strategy_name", art.get("version_id", "")))
+    params = vault_strat.get("params", {})
+    mexc_tks = bundle.get("mexc_tickers", {})
+
     ml, ms = art["champion_models"]
     cols = art["incumbent_cols"]
     edge_thr = float(art["edge_threshold_bps"])
     exit_prof = str(art["exit_profile"])
-    champ_ver = str(art["version_id"])
-    mexc_tks = bundle.get("mexc_tickers", {})
+
+    # Compute 4-coin cross-sectional 5m average return for XS_SNAPBACK
+    min_len = min(len(bundle["symbols"][s]["ret_5m_bps"]) for s in HFT_LIVE_SYMBOLS)
+    mkt_r5 = np.mean([bundle["symbols"][s]["ret_5m_bps"][-min_len:] for s in HFT_LIVE_SYMBOLS], axis=0)
 
     signals: list[dict[str, Any]] = []
     preds_map: dict[str, tuple[np.ndarray, np.ndarray]] = {}
@@ -421,10 +446,7 @@ def _evaluate_coin_signals(bundle: dict[str, Any], art: dict[str, Any]) -> tuple
         ps_arr = np.clip(ms.predict(X_sub), -60.0, 60.0)
         preds_map[sym] = (pl_arr, ps_arr)
 
-        # Evaluate on latest COMPLETED bar (-2 if live exchange so we never act on an unclosed candle; -1 on fallback)
         eval_idx = -2 if (bundle.get("is_live_exchange") and len(pl_arr) >= 2) else -1
-        el = float(pl_arr[eval_idx])
-        es = float(ps_arr[eval_idx])
         bin_px = float(sd["close"][-1])
         mtk = mexc_tks.get(sym)
         live_px = float(mtk["last"]) if mtk else bin_px
@@ -433,26 +455,74 @@ def _evaluate_coin_signals(bundle: dict[str, Any], art: dict[str, Any]) -> tuple
         spread_bps = float(mtk["spread_bps"]) if mtk else 0.0
         mexc_bin_basis_bps = round((live_px - bin_px) / max(bin_px, 1e-9) * 10000.0, 2) if mtk else 0.0
 
+        rv15 = max(float(sd["rv_15m_bps"][eval_idx]), 3.0)
         rv60 = float(sd["rv_60m_bps"][eval_idx])
-        sl_b, tp_b, arm_b, tr_b = _compute_sl_tp_bps(rv60, exit_prof)
+        er60 = float(sd["er_60m"][eval_idx])
+        r5 = float(sd["ret_5m_bps"][eval_idx])
+        wa = float(sd["wick_asym"][eval_idx])
+        r5_z = r5 / max(rv15 / np.sqrt(3.0), 3.0)
+        rel5_z = (r5 - float(mkt_r5[eval_idx])) / max(rv15 / np.sqrt(3.0), 2.0)
 
-        if el >= edge_thr and el > es:
-            action = "BUY"
-            pred_edge = el
-            exec_px = ask1
-            sl_price = exec_px * (1.0 - sl_b / 10000.0)
-            tp_price = exec_px * (1.0 + tp_b / 10000.0)
-        elif es >= edge_thr and es > el:
-            action = "SELL"
-            pred_edge = es
-            exec_px = bid1
-            sl_price = exec_px * (1.0 + sl_b / 10000.0)
-            tp_price = exec_px * (1.0 - tp_b / 10000.0)
+        if ekind in ("RULE_5M_WICK_ABSORB", "RULE_10M_HIGH_VOL"):
+            max_hold = int(params.get("hold_min", 5))
+            min_r5 = float(params.get("min_r5_bps", 25.0))
+            min_z = float(params.get("min_z", 2.2))
+            min_w = float(params.get("min_wick_bps", 5.0))
+            min_rv60 = float(params.get("min_rv60_bps", 35.0))
+            max_er60 = float(params.get("max_er60", 0.40))
+            sl_b = float(np.clip(float(params.get("catastrophe_sl_mult", 4.0)) * rv15, 40.0, 180.0))
+            tp_b = 999.0  # Timed 5m/10m exit
+            arm_b, tr_b = 999.0, 999.0
+            regime_ok = (rv60 >= min_rv60) and (er60 <= max_er60)
+            if regime_ok and r5_z <= -min_z and r5 <= -min_r5 and wa >= min_w:
+                action = "BUY"
+                el, es, pred_edge = abs(r5) * 0.15, 0.0, round(abs(r5) * 0.15, 2)
+            elif regime_ok and r5_z >= min_z and r5 >= min_r5 and wa <= -min_w:
+                action = "SELL"
+                el, es, pred_edge = 0.0, abs(r5) * 0.15, round(abs(r5) * 0.15, 2)
+            else:
+                action = "WAIT"
+                el = round(max(-r5_z, 0.0), 2)
+                es = round(max(r5_z, 0.0), 2)
+                pred_edge = round(abs(r5_z), 2)
+            metric_line = f"5m涨跌 {r5:+.1f}bp(z={r5_z:+.2f}) · 影线 {wa:+.1f}bp · rv60={rv60:.0f} er={er60:.2f}"
+            thr_disp = min_z
+        elif ekind == "RULE_5M_XS_SNAPBACK":
+            max_hold = int(params.get("hold_min", 5))
+            min_rz = float(params.get("min_rel_z", 2.2))
+            sl_b = float(np.clip(float(params.get("catastrophe_sl_mult", 4.0)) * rv15, 40.0, 180.0))
+            tp_b, arm_b, tr_b = 999.0, 999.0, 999.0
+            if rel5_z <= -min_rz:
+                action = "BUY"
+            elif rel5_z >= min_rz:
+                action = "SELL"
+            else:
+                action = "WAIT"
+            el = round(max(-rel5_z, 0.0), 2)
+            es = round(max(rel5_z, 0.0), 2)
+            pred_edge = round(abs(rel5_z), 2)
+            metric_line = f"相对大盘5m Z={rel5_z:+.2f} (触发±{min_rz}) · 5m涨跌 {r5:+.1f}bp"
+            thr_disp = min_rz
         else:
-            action = "WAIT"
-            pred_edge = max(el, es)
-            sl_price = live_px * (1.0 - sl_b / 10000.0)
-            tp_price = live_px * (1.0 + tp_b / 10000.0)
+            max_hold = int(params.get("hold_min", 120))
+            el = float(pl_arr[eval_idx])
+            es = float(ps_arr[eval_idx])
+            sl_b, tp_b, arm_b, tr_b = _compute_sl_tp_bps(rv60, exit_prof)
+            if el >= edge_thr and el > es:
+                action = "BUY"
+                pred_edge = el
+            elif es >= edge_thr and es > el:
+                action = "SELL"
+                pred_edge = es
+            else:
+                action = "WAIT"
+                pred_edge = max(el, es)
+            metric_line = f"预测毛收益 多 {el:+.1f} · 空 {es:+.1f} bp (门槛 {edge_thr})"
+            thr_disp = edge_thr
+
+        exec_px = ask1 if action == "BUY" else (bid1 if action == "SELL" else live_px)
+        sl_price = exec_px * (1.0 - sl_b / 10000.0) if action != "SELL" else exec_px * (1.0 + sl_b / 10000.0)
+        tp_price = exec_px * (1.0 + tp_b / 10000.0) if action != "SELL" else exec_px * (1.0 - tp_b / 10000.0)
 
         signals.append(
             {
@@ -472,10 +542,15 @@ def _evaluate_coin_signals(bundle: dict[str, Any], art: dict[str, Any]) -> tuple
                 "pred_long_bps": round(el, 2),
                 "pred_short_bps": round(es, 2),
                 "pred_edge_bps": round(pred_edge, 2),
-                "edge_threshold_bps": round(edge_thr, 2),
+                "edge_threshold_bps": round(thr_disp, 2),
+                "metric_line": metric_line,
                 "action": action,
-                "active_champion": champ_ver,
-                "exit_profile": exit_prof,
+                "strategy_id": v_id,
+                "strategy_name": v_name,
+                "engine_kind": ekind,
+                "max_hold_min": max_hold,
+                "active_champion": str(art["version_id"]),
+                "exit_profile": f"TIME_{max_hold}M" if ekind.startswith("RULE_") else exit_prof,
                 "sl_bps": round(sl_b, 1),
                 "tp_bps": round(tp_b, 1),
                 "trail_arm_bps": round(arm_b, 1),
@@ -720,10 +795,11 @@ def tick_live_hft_paper(
     fee_oneway_bps: float = 1.0,
     slip_oneway_bps: float = 0.3,
 ) -> dict[str, Any]:
-    """Execute ONE forward real-time paper matching cycle on latest completed 1m bars & live MEXC/Binance prices."""
+    """Execute ONE forward real-time paper matching cycle using the currently selected Vault Strategy."""
     bundle = fetch_live_1m_bundle(force_refresh=True)
-    art = _load_champion_artifact()
-    coin_signals, _ = _evaluate_coin_signals(bundle, art)
+    vault_strat = get_active_vault_strategy()
+    art = _load_champion_artifact(vault_strat.get("artifact_path", ""))
+    coin_signals, _ = _evaluate_coin_signals(bundle, vault_strat, art)
     sig_by_sym = {s["symbol"]: s for s in coin_signals}
 
     with _PAPER_LOCK:
@@ -761,6 +837,7 @@ def tick_live_hft_paper(
             tp_b = float(pos["tp_bps"])
             arm_b = float(pos["trail_arm_bps"])
             tr_b = float(pos["trail_dist_bps"])
+            max_hold_m = int(pos.get("max_hold_min", 120))
             peak_b = max(float(pos.get("peak_bps", 0.0)), fav)
             armed = bool(pos.get("trail_armed", False)) or (peak_b >= arm_b)
             if armed:
@@ -775,9 +852,9 @@ def tick_live_hft_paper(
             elif fav >= tp_b:
                 gross_b = tp_b
                 close_reason = "WIDE_TP"
-            elif hold_min >= 120:
+            elif hold_min >= max_hold_m:
                 gross_b = cls_r
-                close_reason = "TIME_120M"
+                close_reason = f"TIME_{max_hold_m}M"
 
             if close_reason is not None:
                 net_b = gross_b - rt_cost
@@ -786,6 +863,8 @@ def tick_live_hft_paper(
                 st["closed_trades"].append(
                     {
                         "trade_id": pos["position_id"],
+                        "strategy_id": pos.get("strategy_id", vault_strat["vault_id"]),
+                        "strategy_name": pos.get("strategy_name", pos.get("champion", "")),
                         "champion": pos["champion"],
                         "symbol": sym,
                         "side": side,
@@ -805,7 +884,8 @@ def tick_live_hft_paper(
                         "feed_source": bundle["feed_source"],
                     }
                 )
-                st["cooldown_until_ms"][sym] = bar_ms + 15 * 60_000
+                cd_min = 1 if max_hold_m <= 10 else 15
+                st["cooldown_until_ms"][sym] = bar_ms + cd_min * 60_000
                 actions_log.append(f"前向平仓 {sym} {side} ({close_reason}, {net_b:+.1f}bp, ${pnl_usd:+.2f})")
             else:
                 pos["peak_bps"] = round(peak_b, 2)
@@ -833,7 +913,10 @@ def tick_live_hft_paper(
             st["open_positions"].append(
                 {
                     "position_id": pid,
+                    "strategy_id": sig["strategy_id"],
+                    "strategy_name": sig["strategy_name"],
                     "champion": sig["active_champion"],
+                    "max_hold_min": sig["max_hold_min"],
                     "symbol": sym,
                     "side": sig["action"],
                     "entry_time": bar_ms,
@@ -854,7 +937,7 @@ def tick_live_hft_paper(
                     "feed_source": bundle["feed_source"],
                 }
             )
-            actions_log.append(f"前向开仓 {sym} {sig['action']} @ {exec_px:.4f} ({venue}, 预测毛收益 +{sig['pred_edge_bps']:.1f}bp)")
+            actions_log.append(f"前向开仓 [{sig['strategy_name']}] {sym} {sig['action']} @ {exec_px:.4f}")
 
         now_iso = _utc_iso(int(time.time() * 1000))
         st["last_tick_utc"] = now_iso
@@ -862,10 +945,12 @@ def tick_live_hft_paper(
         top_sig = max(coin_signals, key=lambda c: c["pred_edge_bps"])
         st["audit_log"].append(
             {
-                "ts_utc": now_iso[11:19] + "Z",
+                "ts_utc": now_iso.replace("T", " "),
                 "bar_utc": bundle["latest_bar_utc"][11:16],
+                "strategy_id": vault_strat["vault_id"],
+                "strategy_name": vault_strat["strategy_name"],
                 "feed": bundle["feed_source"],
-                "top_signal": f"{top_sig['symbol']} L:{top_sig['pred_long_bps']:+.1f} / S:{top_sig['pred_short_bps']:+.1f}bp (门槛{top_sig['edge_threshold_bps']})",
+                "top_signal": f"{top_sig['symbol']} · {top_sig['metric_line']}",
                 "result": " | ".join(actions_log) if actions_log else "巡检通过：无达标信号，空仓等待",
             }
         )
@@ -873,7 +958,7 @@ def tick_live_hft_paper(
         _save_paper_state(st)
 
     res = get_live_hft_monitor(symbol=symbol, force_refresh=False)
-    res["tick_actions"] = actions_log or ["前向实时巡检完成：当前 4 币种均未达高边际门槛，继续空仓等待"]
+    res["tick_actions"] = actions_log or [f"前向实时巡检完成 [{vault_strat['strategy_name']}]：当前 4 币种暂无达标信号，空仓等待"]
     return res
 
 
@@ -907,6 +992,8 @@ def close_live_hft_position(position_id: str, symbol: str = "BTCUSDT") -> dict[s
         st["closed_trades"].append(
             {
                 "trade_id": found["position_id"],
+                "strategy_id": found.get("strategy_id", ""),
+                "strategy_name": found.get("strategy_name", found.get("champion", "")),
                 "champion": found["champion"],
                 "symbol": sym,
                 "side": found["side"],
@@ -990,11 +1077,13 @@ live_paper_daemon = LiveHftPaperDaemon(interval_sec=60)
 
 def get_live_hft_monitor(symbol: str = "BTCUSDT", force_refresh: bool = False) -> dict[str, Any]:
     """Return live 1m candlesticks, STRICTLY SEPARATED real forward paper markers vs optional 6h replay reference,
-    4-coin MEXC + Binance live signals, and live 24/7 forward paper daemon status."""
+    4-coin MEXC + Binance live signals for the currently selected Vault Strategy, and live 24/7 forward paper daemon status."""
     use_sym = symbol if symbol in HFT_LIVE_SYMBOLS else "BTCUSDT"
     bundle = fetch_live_1m_bundle(force_refresh=force_refresh)
-    art = _load_champion_artifact()
-    coin_signals, preds_map = _evaluate_coin_signals(bundle, art)
+    vault_data = ensure_vault_seeded(refresh_rules=False)
+    vault_strat = get_active_vault_strategy()
+    art = _load_champion_artifact(vault_strat.get("artifact_path", ""))
+    coin_signals, preds_map = _evaluate_coin_signals(bundle, vault_strat, art)
 
     with _PAPER_LOCK:
         st = _load_paper_state()
@@ -1012,6 +1101,8 @@ def get_live_hft_monitor(symbol: str = "BTCUSDT", force_refresh: bool = False) -
         "feed_note": bundle["feed_note"],
         "latest_bar_ms": bundle["latest_bar_ms"],
         "latest_bar_utc": bundle["latest_bar_utc"],
+        "active_strategy": vault_strat,
+        "vault": vault_data,
         "active_champion": str(art["version_id"]),
         "source_direction": str(art.get("source_direction", "")),
         "exit_profile": str(art["exit_profile"]),
@@ -1021,12 +1112,10 @@ def get_live_hft_monitor(symbol: str = "BTCUSDT", force_refresh: bool = False) -
         "live_daemon": live_paper_daemon.status(),
         "coin_signals": coin_signals,
         "candles": candles,
-        # Strictly REAL forward live paper markers (ZERO fake replay mixed in!)
         "markers": live_paper_markers,
         "live_paper_markers": live_paper_markers,
-        # Optional clearly-labeled retrospective 6h reference replay (OFF by default in UI)
         "replay_markers": replay_markers,
         "replay_fills": replay_fills,
-        "window_fills": replay_fills,  # backward-compatible alias
+        "window_fills": replay_fills,
         "paper_account": paper_view,
     }
