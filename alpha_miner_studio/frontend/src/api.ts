@@ -77,10 +77,16 @@ export const api = {
     request<any>("/api/hft/evolver/run", { method: "POST", body: JSON.stringify(payload) }),
   getHftEvolverLive: (symbol = "BTCUSDT", refresh = false) =>
     request<any>(`/api/hft/evolver/live?symbol=${encodeURIComponent(symbol)}&refresh=${refresh ? "true" : "false"}`),
-  tickHftEvolverLive: (symbol = "BTCUSDT", feeOnewayBps = 0.3, slipOnewayBps = 0.2) =>
+  tickHftEvolverLive: (symbol = "BTCUSDT", feeOnewayBps = 1.0, slipOnewayBps = 0.3) =>
     request<any>(`/api/hft/evolver/live-tick?symbol=${encodeURIComponent(symbol)}&fee_oneway_bps=${feeOnewayBps}&slip_oneway_bps=${slipOnewayBps}`, { method: "POST" }),
   closeHftEvolverLivePos: (positionId: string, symbol = "BTCUSDT") =>
     request<any>(`/api/hft/evolver/live-close/${encodeURIComponent(positionId)}?symbol=${encodeURIComponent(symbol)}`, { method: "POST" }),
-  resetHftEvolverLive: (symbol = "BTCUSDT") =>
-    request<any>(`/api/hft/evolver/live-reset?symbol=${encodeURIComponent(symbol)}`, { method: "POST" }),
+  resetHftEvolverLive: (symbol = "BTCUSDT", feeOnewayBps = 1.0, slipOnewayBps = 0.3) =>
+    request<any>(`/api/hft/evolver/live-reset?symbol=${encodeURIComponent(symbol)}&fee_oneway_bps=${feeOnewayBps}&slip_oneway_bps=${slipOnewayBps}`, { method: "POST" }),
+  startHftLiveDaemon: (symbol = "BTCUSDT", feeOnewayBps = 1.0, slipOnewayBps = 0.3) =>
+    request<any>(`/api/hft/evolver/live-daemon/start?symbol=${encodeURIComponent(symbol)}&fee_oneway_bps=${feeOnewayBps}&slip_oneway_bps=${slipOnewayBps}`, { method: "POST" }),
+  stopHftLiveDaemon: (symbol = "BTCUSDT") =>
+    request<any>(`/api/hft/evolver/live-daemon/stop?symbol=${encodeURIComponent(symbol)}`, { method: "POST" }),
+  syncHftLiveTrainingData: () =>
+    request<any>("/api/hft/evolver/sync-data", { method: "POST" }),
 };

@@ -135,13 +135,15 @@ export default function App() {
 
   const [evolverData, setEvolverData] = useState<any>(null);
   const [loadingEvolver, setLoadingEvolver] = useState<boolean>(false);
-  const [evoFee, setEvoFee] = useState<number>(0.3);
+  const [evoFee, setEvoFee] = useState<number>(1.0);
   const [evoHours, setEvoHours] = useState<number>(6);
-  const [evoEdge, setEvoEdge] = useState<number>(4.0);
+  const [evoEdge, setEvoEdge] = useState<number>(15.6);
   const [evoLiveSymbol, setEvoLiveSymbol] = useState<string>("BTCUSDT");
   const [evoLiveData, setEvoLiveData] = useState<any>(null);
   const [loadingEvoLive, setLoadingEvoLive] = useState<boolean>(false);
   const [evoLiveAuto, setEvoLiveAuto] = useState<boolean>(false);
+  const [showReplayRef, setShowReplayRef] = useState<boolean>(false);
+  const [liveLedgerTab, setLiveLedgerTab] = useState<string>("forward");
 
   // ---- Page 1: Overview ----
   const [overview, setOverview] = useState<any>(null);
@@ -362,14 +364,45 @@ export default function App() {
   const handleEvoLiveTick = async () => {
     setLoadingEvoLive(true);
     try {
-      const res = await api.tickHftEvolverLive(evoLiveSymbol, evoFee, 0.2);
+      const slip = evoFee >= 1.0 ? 0.3 : 0.2;
+      const res = await api.tickHftEvolverLive(evoLiveSymbol, evoFee, slip);
       setEvoLiveData(res);
       const summaryTxt = (res.tick_actions || []).slice(0, 2).join(" | ");
-      msgApi.success(summaryTxt || "实盘行情模拟撮合完成");
+      msgApi.success(summaryTxt || "前向示范模拟巡检完成");
     } catch (e: any) {
-      msgApi.error(`实盘模拟撮合失败: ${e.message}`);
+      msgApi.error(`前向模拟撮合失败: ${e.message}`);
     } finally {
       setLoadingEvoLive(false);
+    }
+  };
+
+  const handleEvoLiveDaemonToggle = async (start: boolean) => {
+    setLoadingEvoLive(true);
+    try {
+      const slip = evoFee >= 1.0 ? 0.3 : 0.2;
+      const res = start
+        ? await api.startHftLiveDaemon(evoLiveSymbol, evoFee, slip)
+        : await api.stopHftLiveDaemon(evoLiveSymbol);
+      setEvoLiveData(res);
+      if (start) setEvoLiveAuto(true);
+      msgApi.success(start ? "24/7 前向示范模拟守护已启动（每 60s 实时采集并前向记账）" : "24/7 前向示范模拟守护已暂停");
+    } catch (e: any) {
+      msgApi.error(`切换前向守护失败: ${e.message}`);
+    } finally {
+      setLoadingEvoLive(false);
+    }
+  };
+
+  const handleSyncLiveData = async () => {
+    setLoadingEvolver(true);
+    try {
+      const res = await api.syncHftLiveTrainingData();
+      msgApi.success(res.note || `同步完成 (+${res.added_rows} 条 1m K线)`);
+      loadHft();
+    } catch (e: any) {
+      msgApi.error(`增量同步实时训练库失败: ${e.message}`);
+    } finally {
+      setLoadingEvolver(false);
     }
   };
 
@@ -389,9 +422,10 @@ export default function App() {
   const handleEvoLiveReset = async () => {
     setLoadingEvoLive(true);
     try {
-      const res = await api.resetHftEvolverLive(evoLiveSymbol);
+      const slip = evoFee >= 1.0 ? 0.3 : 0.2;
+      const res = await api.resetHftEvolverLive(evoLiveSymbol, evoFee, slip);
       setEvoLiveData(res);
-      msgApi.info("已重置高频实盘模拟账户 ($10,000)");
+      msgApi.info("已重置示范模拟前向账户 ($10,000)");
     } catch (e: any) {
       msgApi.error(`重置失败: ${e.message}`);
     } finally {
@@ -415,15 +449,17 @@ export default function App() {
   const handleEvolverRunNow = async () => {
     setLoadingEvolver(true);
     try {
+      const slip = evoFee >= 1.0 ? 0.3 : 0.2;
       const res = await api.runHftEvolverNow({
         fee_oneway_bps: evoFee,
-        slip_oneway_bps: 0.2,
+        slip_oneway_bps: slip,
         retrain_hours: evoHours,
         edge_threshold_bps: evoEdge,
         max_dd_veto_pct: 6.0,
       });
       setEvolverData(res);
-      msgApi.success(`60天逐 ${evoHours}h 滚动自进化完成 (${res.summary?.elapsed_seconds}s)`);
+      loadEvoLive(evoLiveSymbol, false);
+      msgApi.success(`抹茶 ${evoFee}bp 费率 10 方向进化验证完成 (${res.summary?.elapsed_seconds}s)`);
     } catch (e: any) {
       msgApi.error(`执行进化训练失败: ${e.message}`);
     } finally {
@@ -1822,14 +1858,19 @@ export default function App() {
                     items={[
                       {
                         key: "evolver",
-                        label: "本地 6h 黑盒自进化引擎（10方向竞技 + 实盘买卖监控）",
+                        label: "本地 6h 黑盒自进化引擎（抹茶 1bp 优化 + 前向示范模拟验收）",
                         children: (() => {
                           const dmn = evolverData?.daemon;
                           const sm = evolverData?.summary;
                           const eo = sm?.evolving_oos;
+                          const mo = sm?.mexc_maker_0bp_oos;
                           const so = sm?.static_oos;
                           const lv = evoLiveData;
                           const pa = lv?.paper_account;
+                          const ld = lv?.live_daemon;
+                          const chartMarkers = showReplayRef
+                            ? [...(lv?.live_paper_markers || []), ...(lv?.replay_markers || [])].sort((a, b) => a.time - b.time)
+                            : (lv?.live_paper_markers || []);
                           return (
                             <Space direction="vertical" size={14} style={{ width: "100%" }}>
                               <Alert
@@ -1838,8 +1879,8 @@ export default function App() {
                                 style={{ background: "#111c2e", borderColor: "#1e3a5f" }}
                                 message={
                                   <span>
-                                    <strong>每轮 10 方向并发进化择优 + 实盘 1 分钟实时买卖监控</strong>：
-                                    每 6 小时基于 <strong>30 维严格因果因子 × 4 套非对称止盈止损结构 × 3 类异构算法族</strong>（GBDT / ExtraTrees / Ridge）并发训练 10 个差异化量化方向，严格 Purged 零泄漏；仅当 10 选 1 优胜者在 <strong>10 日 OOS 影子盲测</strong> 中击败现任冠军且回撤 ≤ 6% 才晋级热切换。下方已同步接入实盘 1 分钟行情 K 线与冠军实时买卖监控（仅做只读行情拉取与模拟撮合，不涉及真实资金下单）。
+                                    <strong>抹茶（MEXC）真实 1.0bp 费率高频优化版 + 实时增量训练 + 24/7 前向示范模拟验收</strong>：
+                                    已升级为 <strong>毛收益目标 3 种子 Bagging 集成 + 宏观事件防插针门控（CPI/FOMC 前暂停开仓）+ 经济边际门槛</strong>；训练库已增量接通至最新实时 1 分钟交易行情。下方监控台默认<strong>只展示前向示范模拟真实开平仓</strong>，与事后 6 小时回放彻底隔离！
                                   </span>
                                 }
                               />
@@ -1848,73 +1889,76 @@ export default function App() {
                                 <Row gutter={[12, 12]} align="middle" justify="space-between">
                                   <Col>
                                     <Space wrap size={[6, 6]}>
-                                      {dmn?.is_running ? (
-                                        <Tag color="success">24/7 自动进化中 (每 {dmn.retrain_hours}h)</Tag>
+                                      {sm?.uses_realtime_lake ? (
+                                        <Tag color="success">实时增量训练库 · 至 {sm.training_data_latest_utc?.slice(0, 16)}Z ({Number(sm.training_total_bars || 0).toLocaleString()}行)</Tag>
                                       ) : (
-                                        <Tag color="default">守护进程待机 (每 {evoHours}h)</Tag>
+                                        <Tag color="warning">静态历史训练库</Tag>
                                       )}
                                       <Tag color="purple">现任冠军: {sm?.active_champion || "-"}</Tag>
-                                      <Tag color="blue">{sm?.directions_count ?? 10} 方向并行 · {sm?.total_features_count ?? 30} 维因子</Tag>
-                                      <Tag color="cyan">累计进化周期: {sm?.total_evolution_cycles ?? 0} · 晋级 {sm?.promotions_count ?? 0} 次</Tag>
-                                      <Text type="secondary" style={{ fontSize: 11 }}>
-                                        模型落盘: <code>champion_latest.joblib</code>
-                                      </Text>
+                                      <Tag color="blue">{sm?.directions_count ?? 10} 方向 · 门槛 {sm?.edge_threshold_bps ?? evoEdge}bp</Tag>
+                                      <Tag color="cyan">晋级 {sm?.promotions_count ?? 0} 次 · 宏观防插针拦截 {sm?.news_macro_paused_eval_bars ?? 0} 根</Tag>
                                     </Space>
                                   </Col>
                                   <Col>
                                     <Space wrap size={6}>
-                                      <Text type="secondary" style={{ fontSize: 12 }}>单边费(bp):</Text>
+                                      <Text type="secondary" style={{ fontSize: 12 }}>费率档:</Text>
                                       <Select
                                         size="small"
-                                        style={{ width: 118 }}
+                                        style={{ width: 138 }}
                                         value={evoFee}
-                                        onChange={setEvoFee}
+                                        onChange={(v) => {
+                                          setEvoFee(v);
+                                          setEvoEdge(v >= 1.0 ? 15.6 : v <= 0.05 ? 15.6 : 6.0);
+                                        }}
                                         options={[
-                                          { label: "0.3bp (十万3)", value: 0.3 },
-                                          { label: "1.0bp (万1)", value: 1.0 },
+                                          { label: "1.0bp (抹茶API万1)", value: 1.0 },
+                                          { label: "0.0bp (抹茶Maker)", value: 0.0 },
+                                          { label: "0.3bp (做市档)", value: 0.3 },
                                         ]}
                                       />
-                                      <Text type="secondary" style={{ fontSize: 12 }}>周期(h):</Text>
-                                      <Select
-                                        size="small"
-                                        style={{ width: 68 }}
-                                        value={evoHours}
-                                        onChange={setEvoHours}
-                                        options={[6, 12, 24].map((h) => ({ label: `${h}h`, value: h }))}
-                                      />
-                                      <Text type="secondary" style={{ fontSize: 12 }}>门槛(bp):</Text>
-                                      <InputNumber size="small" style={{ width: 58 }} min={1} max={15} step={1} value={evoEdge} onChange={(v) => setEvoEdge(v ?? 4)} />
+                                      <Text type="secondary" style={{ fontSize: 12 }}>毛边际门槛(bp):</Text>
+                                      <InputNumber size="small" style={{ width: 62 }} min={4} max={30} step={1} value={evoEdge} onChange={(v) => setEvoEdge(v ?? 15.6)} />
+                                      <Button size="small" icon={<CloudSyncOutlined />} loading={loadingEvolver} onClick={handleSyncLiveData}>
+                                        同步实时训练库
+                                      </Button>
                                       {!dmn?.is_running ? (
-                                        <Button size="small" type="primary" icon={<PlayCircleOutlined />} loading={loadingEvolver} onClick={() => handleEvolverToggle(true)}>
-                                          启动 6h 自进化守护
+                                        <Button size="small" icon={<PlayCircleOutlined />} loading={loadingEvolver} onClick={() => handleEvolverToggle(true)}>
+                                          启动 6h 自进化
                                         </Button>
                                       ) : (
                                         <Button size="small" danger icon={<PauseCircleOutlined />} loading={loadingEvolver} onClick={() => handleEvolverToggle(false)}>
-                                          暂停自进化
+                                          暂停 6h 自进化
                                         </Button>
                                       )}
-                                      <Button size="small" icon={<RobotOutlined />} loading={loadingEvolver} onClick={handleEvolverRunNow}>
-                                        立即重跑 10 方向进化
+                                      <Button size="small" type="primary" icon={<RobotOutlined />} loading={loadingEvolver} onClick={handleEvolverRunNow}>
+                                        重跑 10 方向盲测
                                       </Button>
                                     </Space>
                                   </Col>
                                 </Row>
                               </Card>
 
-                              {/* ==================== SECTION A: LIVE 1M MARKET & CHAMPION BUY/SELL MONITOR ==================== */}
+                              {/* ==================== SECTION A: LIVE MEXC+BINANCE FORWARD PAPER TRADING DESK ==================== */}
                               <Card
                                 size="small"
                                 className="studio-card"
                                 title={
                                   <Space wrap size={8}>
-                                    <Text strong style={{ color: "#f8fafc" }}>实盘 1 分钟实时行情 & 冠军模型实时买卖监控台</Text>
+                                    <Text strong style={{ color: "#f8fafc" }}>示范模拟验收台（抹茶盘口实时报价 + 24/7 前向真实记账）</Text>
                                     {lv ? (
-                                      lv.is_live_exchange ? (
+                                      lv.feed_source === "MEXC_BINANCE_1M_LIVE" ? (
+                                        <Tag color="success">实时实盘 · 抹茶盘口 + 币安1m</Tag>
+                                      ) : lv.is_live_exchange ? (
                                         <Tag color="success">实时实盘 · BINANCE_1M_LIVE</Tag>
                                       ) : (
                                         <Tag color="warning">离线回退 · LOCAL_1M_PARQUET</Tag>
                                       )
                                     ) : null}
+                                    {ld?.is_running ? (
+                                      <Tag color="processing">前向自动跟盘运行中 (每60s)</Tag>
+                                    ) : (
+                                      <Tag color="default">前向自动跟盘待机</Tag>
+                                    )}
                                     {lv?.latest_bar_utc && (
                                       <Text type="secondary" style={{ fontSize: 11 }}>
                                         最新 K 线 UTC: <code>{lv.latest_bar_utc}</code>
@@ -1935,24 +1979,29 @@ export default function App() {
                                         value: s,
                                       }))}
                                     />
-                                    <Space size={4}>
-                                      <Text type="secondary" style={{ fontSize: 11 }}>15s自动刷新</Text>
-                                      <Switch size="small" checked={evoLiveAuto} onChange={setEvoLiveAuto} />
-                                    </Space>
-                                    <Button size="small" icon={<ReloadOutlined />} loading={loadingEvoLive} onClick={() => loadEvoLive(evoLiveSymbol, true)}>
-                                      拉取最新行情
+                                    {!ld?.is_running ? (
+                                      <Button size="small" type="primary" icon={<PlayCircleOutlined />} loading={loadingEvoLive} onClick={() => handleEvoLiveDaemonToggle(true)}>
+                                        启动前向示范模拟(60s)
+                                      </Button>
+                                    ) : (
+                                      <Button size="small" danger icon={<PauseCircleOutlined />} loading={loadingEvoLive} onClick={() => handleEvoLiveDaemonToggle(false)}>
+                                        暂停前向跟盘
+                                      </Button>
+                                    )}
+                                    <Button size="small" icon={<ThunderboltOutlined />} loading={loadingEvoLive} onClick={handleEvoLiveTick}>
+                                      单次前向巡检
                                     </Button>
-                                    <Button size="small" type="primary" icon={<ThunderboltOutlined />} loading={loadingEvoLive} onClick={handleEvoLiveTick}>
-                                      按当前行情模拟撮合
+                                    <Button size="small" icon={<ReloadOutlined />} loading={loadingEvoLive} onClick={() => loadEvoLive(evoLiveSymbol, true)}>
+                                      刷新行情
                                     </Button>
                                     <Button size="small" onClick={handleEvoLiveReset}>
-                                      重置模拟盘
+                                      重置账本
                                     </Button>
                                   </Space>
                                 }
                               >
                                 {!lv ? (
-                                  <div style={{ textAlign: "center", padding: 36 }}><Spin tip="正在拉取 1 分钟行情并运行冠军模型推理..." /></div>
+                                  <div style={{ textAlign: "center", padding: 36 }}><Spin tip="正在拉取抹茶/币安 1 分钟实时行情并运行冠军模型推理..." /></div>
                                 ) : (
                                   <Space direction="vertical" size={12} style={{ width: "100%" }}>
                                     <Alert
@@ -1960,24 +2009,33 @@ export default function App() {
                                       showIcon
                                       style={{ padding: "6px 12px" }}
                                       message={
-                                        <span style={{ fontSize: 12 }}>
-                                          {lv.feed_note}
-                                          {!lv.is_live_exchange && (
-                                            <span style={{ marginLeft: 8, color: "#cbd5e1" }}>
-                                              本机终端运行：<code>cd alpha_miner_studio &amp;&amp; PYTHONPATH=. ../alpha_miner/.venv/bin/uvicorn backend.app:app --port 8020</code> 即可直连币安公网实时行情。
-                                            </span>
-                                          )}
-                                        </span>
+                                        <Row justify="space-between" align="middle" gutter={[8, 4]}>
+                                          <Col flex="auto">
+                                            <span style={{ fontSize: 12 }}>{lv.feed_note}</span>
+                                          </Col>
+                                          <Col>
+                                            <Space size={10}>
+                                              <Space size={4}>
+                                                <Text type="secondary" style={{ fontSize: 11 }}>界面15s刷新</Text>
+                                                <Switch size="small" checked={evoLiveAuto} onChange={setEvoLiveAuto} />
+                                              </Space>
+                                              <Space size={4}>
+                                                <Text type="secondary" style={{ fontSize: 11 }}>叠加6h回放参考(非实盘)</Text>
+                                                <Switch size="small" checked={showReplayRef} onChange={setShowReplayRef} />
+                                              </Space>
+                                            </Space>
+                                          </Col>
+                                        </Row>
                                       }
                                     />
 
-                                    {/* 4-Coin Live Signal Strip */}
+                                    {/* 4-Coin Live MEXC + Binance Signal Strip */}
                                     <Row gutter={[10, 10]}>
                                       {(lv.coin_signals || []).map((cs: any) => {
                                         const isSel = cs.symbol === evoLiveSymbol;
                                         const actColor = cs.action === "BUY" ? "#00c896" : cs.action === "SELL" ? "#ff4d6a" : "#94a3b8";
                                         const actTag = cs.action === "BUY" ? "success" : cs.action === "SELL" ? "error" : "default";
-                                        const actTxt = cs.action === "BUY" ? "🟢 建议买入做多" : cs.action === "SELL" ? "🔴 建议卖出做空" : "⚪ 观望等待";
+                                        const actTxt = cs.action === "BUY" ? "🟢 触发做多" : cs.action === "SELL" ? "🔴 触发做空" : "⚪ 空仓等待";
                                         return (
                                           <Col xs={12} lg={6} key={cs.symbol}>
                                             <Card
@@ -1991,7 +2049,10 @@ export default function App() {
                                               }}
                                             >
                                               <Row justify="space-between" align="middle">
-                                                <Text strong style={{ color: "#f8fafc", fontSize: 14 }}>{cs.symbol}</Text>
+                                                <Space size={4}>
+                                                  <Text strong style={{ color: "#f8fafc", fontSize: 14 }}>{cs.symbol}</Text>
+                                                  {cs.mexc_live && <Tag color="cyan" style={{ fontSize: 10, margin: 0 }}>MEXC</Tag>}
+                                                </Space>
                                                 <Tag color={actTag} style={{ margin: 0, fontWeight: 600 }}>{actTxt}</Tag>
                                               </Row>
                                               <Row justify="space-between" align="bottom" style={{ marginTop: 6 }}>
@@ -2003,8 +2064,12 @@ export default function App() {
                                                 </Text>
                                               </Row>
                                               <div style={{ marginTop: 6, fontSize: 11, color: "#94a3b8" }} className="tabular-nums">
-                                                <div>多预测 <strong style={{ color: valColor(cs.pred_long_bps) }}>{fmtSigned(cs.pred_long_bps, 1)}</strong> · 空预测 <strong style={{ color: valColor(cs.pred_short_bps) }}>{fmtSigned(cs.pred_short_bps, 1)}</strong> bp (门槛 {cs.edge_threshold_bps})</div>
-                                                <div>SL {cs.sl_price} (-{cs.sl_bps}bp) · TP {cs.tp_price} (+{cs.tp_bps}bp)</div>
+                                                <div>预测毛收益 多 <strong style={{ color: valColor(cs.pred_long_bps) }}>{fmtSigned(cs.pred_long_bps, 1)}</strong> · 空 <strong style={{ color: valColor(cs.pred_short_bps) }}>{fmtSigned(cs.pred_short_bps, 1)}</strong> bp (门槛 {cs.edge_threshold_bps})</div>
+                                                {cs.mexc_live ? (
+                                                  <div>抹茶价差 <strong style={{ color: "#38bdf8" }}>{cs.mexc_spread_bps}bp</strong> · 抹茶-币安 {fmtSigned(cs.mexc_bin_basis_bps, 2, "bp")} · 费率 {cs.mexc_funding_bps}bp</div>
+                                                ) : (
+                                                  <div>SL {cs.sl_price} (-{cs.sl_bps}bp) · TP {cs.tp_price} (+{cs.tp_bps}bp)</div>
+                                                )}
                                                 <div>5m失衡 {cs.imbalance_5m} · CVD背离 {cs.cvd_div_60m} · 溢价Z {cs.perp_premium_z_24h}</div>
                                               </div>
                                             </Card>
@@ -2013,59 +2078,78 @@ export default function App() {
                                       })}
                                     </Row>
 
-                                    {/* 1-Minute Real-Time K-Line with BUY/SELL Markers + Live Paper Execution */}
+                                    {/* 1-Minute Real-Time K-Line (ONLY genuine forward trades by default!) + Forward Ledger */}
                                     <Row gutter={[12, 12]}>
-                                      <Col xs={24} lg={14}>
+                                      <Col xs={24} lg={13}>
                                         <Card
                                           size="small"
                                           style={{ background: "#0b1220", borderColor: "#1e293b" }}
-                                          title={`${lv.selected_symbol} 近 6 小时 1 分钟 K 线 & 冠军买卖点实时标注 (${(lv.markers || []).length} 个买卖信号标记)`}
-                                          extra={<Tag color="purple">{lv.active_champion} · {lv.exit_profile}</Tag>}
+                                          title={
+                                            <span>
+                                              {lv.selected_symbol} 实时 1 分钟 K 线 —{" "}
+                                              {showReplayRef
+                                                ? `前向成交(${(lv.live_paper_markers || []).length}) + 灰色回放参考(${(lv.replay_markers || []).length})`
+                                                : `仅展示真实前向模拟成交 (${(lv.live_paper_markers || []).length} 笔，不含事后回放)`}
+                                            </span>
+                                          }
+                                          extra={<Tag color="purple">{lv.active_champion}</Tag>}
                                         >
                                           <TradingViewChart
                                             candles={lv.candles || []}
-                                            markers={lv.markers || []}
-                                            height={330}
+                                            markers={chartMarkers}
+                                            height={340}
                                           />
                                         </Card>
                                       </Col>
-                                      <Col xs={24} lg={10}>
+                                      <Col xs={24} lg={11}>
                                         <Space direction="vertical" size={10} style={{ width: "100%" }}>
                                           <Row gutter={[8, 8]}>
                                             <Col span={8}>
                                               <Card size="small" style={{ background: "#0f1726", borderColor: "#1e293b" }}>
-                                                <Statistic title="高频模拟权益" value={pa?.equity_usd ?? 10000} prefix="$" precision={2} valueStyle={{ color: valColor((pa?.equity_usd ?? 10000) - 10000), fontSize: 16 }} />
+                                                <Statistic
+                                                  title="前向模拟权益"
+                                                  value={`$${Number(pa?.equity_usd ?? 10000).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                                                  valueStyle={{ color: valColor((pa?.equity_usd ?? 10000) - 10000), fontSize: 15, whiteSpace: "nowrap" }}
+                                                />
                                               </Card>
                                             </Col>
                                             <Col span={8}>
                                               <Card size="small" style={{ background: "#0f1726", borderColor: "#1e293b" }}>
-                                                <Statistic title="已实现 / 浮动" value={`${fmtSigned(pa?.realized_pnl_usd, 1)}`} suffix={`/${fmtSigned(pa?.unrealized_pnl_usd, 1)}`} valueStyle={{ color: valColor((pa?.realized_pnl_usd ?? 0) + (pa?.unrealized_pnl_usd ?? 0)), fontSize: 15 }} />
+                                                <Statistic
+                                                  title="已实现 / 浮动($)"
+                                                  value={`${fmtSigned(pa?.realized_pnl_usd, 1)} / ${fmtSigned(pa?.unrealized_pnl_usd, 1)}`}
+                                                  valueStyle={{ color: valColor((pa?.realized_pnl_usd ?? 0) + (pa?.unrealized_pnl_usd ?? 0)), fontSize: 14, whiteSpace: "nowrap" }}
+                                                />
                                               </Card>
                                             </Col>
                                             <Col span={8}>
                                               <Card size="small" style={{ background: "#0f1726", borderColor: "#1e293b" }}>
-                                                <Statistic title="持仓 / 已平仓" value={`${pa?.open_count ?? 0} / ${pa?.closed_count ?? 0}`} valueStyle={{ color: "#38bdf8", fontSize: 16 }} />
+                                                <Statistic
+                                                  title="持仓 / 已平 / 巡检"
+                                                  value={`${pa?.open_count ?? 0} / ${pa?.closed_count ?? 0} / ${pa?.tick_count ?? 0}`}
+                                                  valueStyle={{ color: "#38bdf8", fontSize: 14, whiteSpace: "nowrap" }}
+                                                />
                                               </Card>
                                             </Col>
                                           </Row>
 
-                                          <Card size="small" style={{ background: "#0b1220", borderColor: "#1e293b" }} title={`当前高频模拟持仓 (${pa?.open_count ?? 0} 笔)`}>
+                                          <Card size="small" style={{ background: "#0b1220", borderColor: "#1e293b" }} title={`当前前向模拟持仓 (${pa?.open_count ?? 0} 笔 · 按抹茶 1.0bp 费率实时计价)`}>
                                             <Table
                                               size="small"
                                               rowKey="position_id"
                                               dataSource={pa?.open_positions || []}
                                               pagination={false}
-                                              scroll={{ x: 420 }}
-                                              locale={{ emptyText: "当前无活跃高频持仓（点击「按当前行情模拟撮合」同步信号）" }}
+                                              scroll={{ x: 430 }}
+                                              locale={{ emptyText: "当前空仓等待中（启动「前向示范模拟(60s)」后仅在信号达标时实时开仓）" }}
                                               columns={[
-                                                { title: "币种", dataIndex: "symbol", width: 78, render: (s: string) => <Text strong>{s.replace("USDT", "")}</Text> },
-                                                { title: "方向", dataIndex: "side", width: 58, render: (d: string) => <Tag color={d === "BUY" ? "green" : "red"}>{d}</Tag> },
-                                                { title: "开仓/现价", key: "px", width: 120, render: (_: any, r: any) => <span className="tabular-nums" style={{ fontSize: 11 }}>{r.entry_price} → {r.live_price}</span> },
-                                                { title: "浮盈", dataIndex: "unrealized_bps", width: 74, align: "right" as const, render: (v: number) => <Text strong style={{ color: valColor(v) }}>{fmtSigned(v, 1, "bp")}</Text> },
+                                                { title: "币种", dataIndex: "symbol", width: 70, render: (s: string) => <Text strong>{s.replace("USDT", "")}</Text> },
+                                                { title: "方向", dataIndex: "side", width: 54, render: (d: string) => <Tag color={d === "BUY" ? "green" : "red"}>{d}</Tag> },
+                                                { title: "开仓→现价", key: "px", width: 122, render: (_: any, r: any) => <span className="tabular-nums" style={{ fontSize: 11 }}>{r.entry_price}→{r.live_price}</span> },
+                                                { title: "净浮盈", dataIndex: "unrealized_bps", width: 72, align: "right" as const, render: (v: number) => <Text strong style={{ color: valColor(v) }}>{fmtSigned(v, 1, "bp")}</Text> },
                                                 {
                                                   title: "操作",
                                                   key: "op",
-                                                  width: 58,
+                                                  width: 54,
                                                   render: (_: any, r: any) => (
                                                     <Button size="small" type="link" danger style={{ padding: 0 }} onClick={() => handleEvoLiveClose(r.position_id)}>
                                                       平仓
@@ -2076,22 +2160,72 @@ export default function App() {
                                             />
                                           </Card>
 
-                                          <Card size="small" style={{ background: "#0b1220", borderColor: "#1e293b" }} title={`近 6 小时 ${lv.selected_symbol} 冠军买卖记录 (${(lv.window_fills || []).length} 笔)`}>
-                                            <Table
-                                              size="small"
-                                              rowKey={(r: any, i) => `${r.entry_utc}_${r.side}_${i}`}
-                                              dataSource={lv.window_fills || []}
-                                              pagination={{ pageSize: 4 }}
-                                              scroll={{ x: 420 }}
-                                              locale={{ emptyText: "近 6 小时该币种未触发达到边际门槛的高赔率信号" }}
-                                              columns={[
-                                                { title: "入场 UTC", dataIndex: "entry_utc", width: 112, className: "tabular-nums" },
-                                                { title: "买卖", dataIndex: "side", width: 54, render: (d: string) => <Tag color={d === "BUY" ? "green" : "red"}>{d === "BUY" ? "买" : "卖"}</Tag> },
-                                                { title: "入/出价", key: "p", width: 118, render: (_: any, r: any) => <span className="tabular-nums" style={{ fontSize: 11 }}>{r.entry_price}→{r.exit_price}</span> },
-                                                { title: "退出", dataIndex: "exit_reason", width: 82, render: (e: string) => <Tag style={{ fontSize: 10 }}>{e}</Tag> },
-                                                { title: "净(bp)", dataIndex: "net_bps", width: 68, align: "right" as const, render: (v: number) => <Text strong style={{ color: valColor(v) }}>{fmtSigned(v, 1)}</Text> },
-                                              ]}
-                                            />
+                                          <Card
+                                            size="small"
+                                            style={{ background: "#0b1220", borderColor: "#1e293b" }}
+                                            title={
+                                              <Radio.Group
+                                                size="small"
+                                                value={liveLedgerTab}
+                                                onChange={(e) => setLiveLedgerTab(e.target.value)}
+                                                options={[
+                                                  { label: `真实前向成交 (${pa?.closed_count ?? 0})`, value: "forward" },
+                                                  { label: `实时巡检日志 (${(pa?.audit_log || []).length})`, value: "audit" },
+                                                  { label: `6h回放参考(非实盘)`, value: "replay" },
+                                                ]}
+                                                optionType="button"
+                                              />
+                                            }
+                                          >
+                                            {liveLedgerTab === "forward" && (
+                                              <Table
+                                                size="small"
+                                                rowKey="trade_id"
+                                                dataSource={pa?.closed_trades || []}
+                                                pagination={{ pageSize: 4 }}
+                                                scroll={{ x: 430 }}
+                                                locale={{ emptyText: "示范模拟启动后尚未产生已平仓的真实前向成交（绝不用历史回放冒充）" }}
+                                                columns={[
+                                                  { title: "平仓 UTC", dataIndex: "exit_utc", width: 108, className: "tabular-nums" },
+                                                  { title: "标的", dataIndex: "symbol", width: 66, render: (s: string) => s.replace("USDT", "") },
+                                                  { title: "买卖", dataIndex: "side", width: 48, render: (d: string) => <Tag color={d === "BUY" ? "green" : "red"}>{d === "BUY" ? "买" : "卖"}</Tag> },
+                                                  { title: "退出", dataIndex: "exit_reason", width: 78, render: (e: string) => <Tag style={{ fontSize: 10 }}>{e}</Tag> },
+                                                  { title: "净(bp)", dataIndex: "net_bps", width: 66, align: "right" as const, render: (v: number) => <Text strong style={{ color: valColor(v) }}>{fmtSigned(v, 1)}</Text> },
+                                                  { title: "盈亏($)", dataIndex: "pnl_usd", width: 66, align: "right" as const, render: (v: number) => <span style={{ color: valColor(v) }}>{fmtSigned(v, 2)}</span> },
+                                                ]}
+                                              />
+                                            )}
+                                            {liveLedgerTab === "audit" && (
+                                              <Table
+                                                size="small"
+                                                rowKey={(r: any, i) => `${r.ts_utc}_${i}`}
+                                                dataSource={pa?.audit_log || []}
+                                                pagination={{ pageSize: 4 }}
+                                                scroll={{ x: 430 }}
+                                                locale={{ emptyText: "点击「启动前向示范模拟(60s)」或「单次前向巡检」开始记录每分钟实时审计日志" }}
+                                                columns={[
+                                                  { title: "巡检时间", dataIndex: "ts_utc", width: 78, className: "tabular-nums" },
+                                                  { title: "最强信号预测", dataIndex: "top_signal", width: 185, ellipsis: true },
+                                                  { title: "执行结果", dataIndex: "result", ellipsis: true },
+                                                ]}
+                                              />
+                                            )}
+                                            {liveLedgerTab === "replay" && (
+                                              <Table
+                                                size="small"
+                                                rowKey={(r: any, i) => `${r.entry_utc}_${r.side}_${i}`}
+                                                dataSource={lv.replay_fills || []}
+                                                pagination={{ pageSize: 4 }}
+                                                scroll={{ x: 430 }}
+                                                locale={{ emptyText: "近 6 小时该币种在当前高边际门槛下未触发回放信号" }}
+                                                columns={[
+                                                  { title: "参考入场", dataIndex: "entry_utc", width: 108, className: "tabular-nums" },
+                                                  { title: "方向", dataIndex: "side", width: 48, render: (d: string) => <Tag>{d === "BUY" ? "买" : "卖"}</Tag> },
+                                                  { title: "参考价", key: "p", width: 116, render: (_: any, r: any) => <span className="tabular-nums" style={{ fontSize: 11 }}>{r.entry_price}→{r.exit_price}</span> },
+                                                  { title: "参考净", dataIndex: "net_bps", width: 68, align: "right" as const, render: (v: number) => <span style={{ color: valColor(v) }}>{fmtSigned(v, 1)}bp</span> },
+                                                ]}
+                                              />
+                                            )}
                                           </Card>
                                         </Space>
                                       </Col>
@@ -2108,26 +2242,26 @@ export default function App() {
                                   <Row gutter={[12, 12]}>
                                     <Col xs={12} md={4}>
                                       <Card size="small" className="studio-kpi-card">
-                                        <Statistic title="10方向自进化均净" value={fmtSigned(eo?.avg_net_bps, 2, "bp")} valueStyle={{ color: valColor(eo?.avg_net_bps), fontSize: 18 }} />
-                                        <Text type="secondary" style={{ fontSize: 11 }}>静态基准 {fmtSigned(so?.avg_net_bps, 2, "bp")} · {eo?.trades_per_day}笔/天</Text>
+                                        <Statistic title={`抹茶 ${sm.fee_oneway_bps}bp 净收益`} value={fmtSigned(eo?.avg_net_bps, 2, "bp")} valueStyle={{ color: valColor(eo?.avg_net_bps), fontSize: 18 }} />
+                                        <Text type="secondary" style={{ fontSize: 11 }}>毛收益 {fmtSigned(eo?.avg_gross_bps, 2, "bp")} · {eo?.trades_per_day}笔/天</Text>
                                       </Card>
                                     </Col>
                                     <Col xs={12} md={4}>
                                       <Card size="small" className="studio-kpi-card">
-                                        <Statistic title="自进化 60d / 年化(0.2x)" value={fmtSigned(eo?.annualized_return_pct, 1, "%")} valueStyle={{ color: valColor(eo?.annualized_return_pct), fontSize: 18 }} />
-                                        <Text type="secondary" style={{ fontSize: 11 }}>60天 {fmtSigned(eo?.return_pct, 2, "%")} · 静态年化 {fmtSigned(so?.annualized_return_pct, 1, "%")}</Text>
+                                        <Statistic title="Taker 1bp 年化(0.2x)" value={fmtSigned(eo?.annualized_return_pct, 1, "%")} valueStyle={{ color: valColor(eo?.annualized_return_pct), fontSize: 18 }} />
+                                        <Text type="secondary" style={{ fontSize: 11 }}>区间 {fmtSigned(eo?.return_pct, 2, "%")} · Maker 0bp 年化 {fmtSigned(mo?.annualized_return_pct, 1, "%")}</Text>
                                       </Card>
                                     </Col>
                                     <Col xs={12} md={4}>
                                       <Card size="small" className="studio-kpi-card">
-                                        <Statistic title="低胜率 / 高盈亏比" value={`${eo?.win_rate_pct}% / ${eo?.payoff_ratio}x`} valueStyle={{ color: "#a78bfa", fontSize: 18 }} />
+                                        <Statistic title="胜率 / 高盈亏比" value={`${eo?.win_rate_pct}% / ${eo?.payoff_ratio}x`} valueStyle={{ color: "#a78bfa", fontSize: 18 }} />
                                         <Text type="secondary" style={{ fontSize: 11 }}>均盈 +{eo?.avg_win_bps} / 均亏 {eo?.avg_loss_bps}bp</Text>
                                       </Card>
                                     </Col>
                                     <Col xs={12} md={4}>
                                       <Card size="small" className="studio-kpi-card">
-                                        <Statistic title="年化夏普 (自进化)" value={fmtSigned(eo?.ann_sharpe, 2)} valueStyle={{ color: valColor(eo?.ann_sharpe), fontSize: 18 }} />
-                                        <Text type="secondary" style={{ fontSize: 11 }}>静态基准夏普 {fmtSigned(so?.ann_sharpe, 2)} · PF {eo?.profit_factor}</Text>
+                                        <Statistic title="年化夏普 (1bp Taker)" value={fmtSigned(eo?.ann_sharpe, 2)} valueStyle={{ color: valColor(eo?.ann_sharpe), fontSize: 18 }} />
+                                        <Text type="secondary" style={{ fontSize: 11 }}>Maker 0bp 夏普 {fmtSigned(mo?.ann_sharpe, 2)} · PF {eo?.profit_factor}</Text>
                                       </Card>
                                     </Col>
                                     <Col xs={12} md={4}>

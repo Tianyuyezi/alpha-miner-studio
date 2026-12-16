@@ -358,17 +358,26 @@ def test_studio_15_hft_10dir_arena_and_live_1m_monitor():
     assert r_lv.status_code == 200
     lv = r_lv.json()
     assert lv["selected_symbol"] == "BTCUSDT"
-    assert lv["feed_source"] in ("BINANCE_1M_LIVE", "LOCAL_1M_PARQUET_FALLBACK")
+    assert lv["feed_source"] in ("MEXC_BINANCE_1M_LIVE", "BINANCE_1M_LIVE", "LOCAL_1M_PARQUET_FALLBACK")
     assert len(lv["coin_signals"]) == 4
     assert len(lv["candles"]) >= 300
-    assert isinstance(lv["markers"], list)
+    # Strict separation: live_paper_markers ONLY holds real forward trades (0 right after reset), separate from replay_markers
+    assert isinstance(lv["live_paper_markers"], list)
+    assert isinstance(lv["replay_markers"], list)
 
-    r_tk = client.post("/api/hft/evolver/live-tick?symbol=BTCUSDT&fee_oneway_bps=0.3&slip_oneway_bps=0.2")
+    r_tk = client.post("/api/hft/evolver/live-tick?symbol=BTCUSDT&fee_oneway_bps=1.0&slip_oneway_bps=0.3")
     assert r_tk.status_code == 200
     tk = r_tk.json()
     assert tk["paper_account"]["tick_count"] >= 1
     assert isinstance(tk["tick_actions"], list) and len(tk["tick_actions"]) >= 1
 
-    r_rs = client.post("/api/hft/evolver/live-reset?symbol=BTCUSDT")
+    # Verify live forward daemon start & instant stop
+    r_on = client.post("/api/hft/evolver/live-daemon/start?symbol=BTCUSDT&fee_oneway_bps=1.0&slip_oneway_bps=0.3")
+    assert r_on.status_code == 200 and r_on.json()["live_daemon"]["is_running"] is True
+    r_off = client.post("/api/hft/evolver/live-daemon/stop?symbol=BTCUSDT")
+    assert r_off.status_code == 200 and r_off.json()["live_daemon"]["is_running"] is False
+
+    r_rs = client.post("/api/hft/evolver/live-reset?symbol=BTCUSDT&fee_oneway_bps=1.0&slip_oneway_bps=0.3")
     assert r_rs.status_code == 200
     assert np.isclose(r_rs.json()["paper_account"]["equity_usd"], 10000.0)
+    assert len(r_rs.json()["live_paper_markers"]) == 0

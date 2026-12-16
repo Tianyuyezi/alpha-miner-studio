@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import concurrent.futures
 import datetime as dt
 import json
 import threading
@@ -20,8 +19,13 @@ from sklearn.preprocessing import StandardScaler
 
 from engine.hft.hft_engine import (
     BANNED_LEAKY_COLS,
-    HFT_1M_PANEL_PATH,
+    HFT_15M_PANEL_PATH,
     _sim_hft_asym_runner_numba,
+)
+from engine.hft.live_data_sync import (
+    HFT_LIVE_MASTER_PARQUET,
+    get_active_1m_training_parquet,
+    sync_live_1m_training_lake,
 )
 from engine.registry.store import STUDIO_ROOT
 from engine.strategies.swing_engines import compute_metrics
@@ -52,13 +56,11 @@ CORE_18_FEATURES = [
     "rel_ret_60m_bps",
 ]
 
-# Full 20 base columns read from parquet (+2 range features isolated ONLY in specialized breakout direction)
 BASE_1M_FEATURES = CORE_18_FEATURES + [
     "dist_hi_24h_norm",
     "dist_lo_24h_norm",
 ]
 
-# 10 engineered strictly causal interaction & microstructure features -> 30 total dimensions!
 ENGINEERED_FEATURES = [
     "mom_accel_15m_60m",
     "orderflow_pressure",
@@ -75,7 +77,6 @@ ENGINEERED_FEATURES = [
 ALL_30_FEATURES = BASE_1M_FEATURES + ENGINEERED_FEATURES
 FEAT_IDX = {f: i for i, f in enumerate(ALL_30_FEATURES)}
 
-# Feature subsets for specialized quant directions
 _SUB_ORDERFLOW = [
     "imbalance_5m", "imbalance_15m", "cvd_div_15m", "cvd_div_60m",
     "orderflow_pressure", "cvd_absorption_60m", "flow_persistence_5m_15m",
@@ -96,30 +97,25 @@ _SUB_XS_RELATIVE = [
     "rv_60m_bps", "rv_rank_7d", "er_60m", "basis_cb_spread",
 ]
 
-# 4 Asymmetric Exit Profiles precomputed once in Numba (<0.8s total!)
 EXIT_PROFILES: dict[str, tuple[float, float, float, float]] = {
-    # (sl_mult, tp_mult, arm_mult, trail_mult)
-    "std_asym": (0.75, 3.2, 1.55, 0.90),       # Standard Asymmetric (SL=0.75, TP=3.2x)
-    "tight_wide": (0.55, 4.2, 1.80, 1.00),     # Ultra-tight SL + 4.2x Turtle Breakout Runner
-    "wide_runner": (0.65, 4.0, 1.70, 0.95),    # High-Payoff Fat-Tail Sniper
-    "balanced": (0.90, 2.6, 1.40, 0.85),       # Balanced Smooth Swing-HFT
+    "std_asym": (0.75, 3.2, 1.55, 0.90),
+    "tight_wide": (0.55, 4.2, 1.80, 1.00),
+    "wide_runner": (0.65, 4.0, 1.70, 0.95),
+    "balanced": (0.90, 2.6, 1.40, 0.85),
 }
 
-# 10 Distinct Evolutionary Quant Directions competed every round!
-# Core directions stay clean on the 20 base features (avoiding collinearity dilution),
-# while specialized directions test focused microstructure / cross-exchange / volatility / relative-strength hypotheses!
 DIRECTION_SPECS: list[dict[str, Any]] = [
     {
         "id": "DIR_01_CORE18_16D",
-        "label": "方向1 · 核心18平稳因子中速 GBDT",
+        "label": "方向1 · 核心18平稳因子 Bagging GBDT",
         "category": "核心底座",
         "features": CORE_18_FEATURES,
         "lookback_days": 16,
         "half_life_days": 5.0,
-        "kind": "hgb_med",
+        "kind": "hgb_bag3",
         "exit_profile": "std_asym",
         "edge_mult": 1.0,
-        "desc": "18 维平稳微结构因子 + 16 天半衰自适应，剔除非平稳通道过拟合。",
+        "desc": "18 维平稳微结构因子 + 3 种子 Bagging 降方差，专攻 1.0bp 真实费率高边际单。",
     },
     {
         "id": "DIR_02_ORDERFLOW_ABSORB",
@@ -143,7 +139,7 @@ DIRECTION_SPECS: list[dict[str, Any]] = [
         "kind": "hgb_med",
         "exit_profile": "std_asym",
         "edge_mult": 1.0,
-        "desc": "专攻 Coinbase 机构现货溢价与 Binance 永续基差错价交互。",
+        "desc": "专攻 Coinbase 机构现货溢价与永续基差错价交互。",
     },
     {
         "id": "DIR_04_VOL_TURTLE_4X",
@@ -178,7 +174,7 @@ DIRECTION_SPECS: list[dict[str, Any]] = [
         "half_life_days": 9.0,
         "kind": "hgb_deep",
         "exit_profile": "wide_runner",
-        "edge_mult": 1.15,
+        "edge_mult": 1.05,
         "desc": "5 层深树 + 强 L2 正则，挖掘高阶非线性组合并配 4.0x 长尾止盈。",
     },
     {
@@ -214,8 +210,8 @@ DIRECTION_SPECS: list[dict[str, Any]] = [
         "half_life_days": 8.0,
         "kind": "hgb_med",
         "exit_profile": "wide_runner",
-        "edge_mult": 1.60,
-        "desc": "把入场预期边际门槛提高 1.6 倍，放弃平庸信号，只打高盈亏比爆发单。",
+        "edge_mult": 1.25,
+        "desc": "进一步抬高毛收益入场门槛，放弃平庸信号，只打高盈亏比爆发单。",
     },
     {
         "id": "DIR_10_XS_REL_STRENGTH",
@@ -231,10 +227,38 @@ DIRECTION_SPECS: list[dict[str, Any]] = [
     },
 ]
 
-_CAND_CACHE: dict[tuple[float, float], dict[str, Any]] = {}
+_CAND_CACHE: dict[str, dict[str, Any]] = {}
+
+
+class BaggedGrossRegressor:
+    """3-Seed Bagged HistGradientBoostingRegressor trained on cost-free GROSS asymmetric returns."""
+
+    def __init__(self, seed: int = 42, n_models: int = 3):
+        self.models = [
+            HistGradientBoostingRegressor(
+                max_depth=3,
+                learning_rate=0.05,
+                max_iter=30,
+                min_samples_leaf=45,
+                l2_regularization=25.0,
+                random_state=seed + k * 11,
+            )
+            for k in range(n_models)
+        ]
+
+    def fit(self, X: np.ndarray, y: np.ndarray, sample_weight: np.ndarray | None = None):
+        for m in self.models:
+            m.fit(X, y, sample_weight=sample_weight)
+        return self
+
+    def predict(self, X: np.ndarray) -> np.ndarray:
+        preds = [np.clip(m.predict(X), -60.0, 60.0) for m in self.models]
+        return np.mean(preds, axis=0)
 
 
 def _make_regressor(kind: str, seed: int = 42):
+    if kind == "hgb_bag3":
+        return BaggedGrossRegressor(seed=seed, n_models=3)
     if kind == "hgb_fast":
         return HistGradientBoostingRegressor(
             max_depth=3, learning_rate=0.06, max_iter=20, min_samples_leaf=40, l2_regularization=20.0, random_state=seed
@@ -260,11 +284,7 @@ def compute_evolution_fitness(
     notional_per_trade: float = 2_000.0,
     initial_capital: float = 10_000.0,
 ) -> dict[str, Any]:
-    """Evolution Fitness Objective with hard risk veto.
-
-    Fitness = 0.45 * ShadowSharpe + 0.35 * Calmar + 0.20 * PayoffRatio
-    Hard Veto: trade_count < 8 OR avg_net_bps <= 0 OR max_dd_pct > max_dd_veto_pct.
-    """
+    """Evolution Fitness Objective with hard risk veto."""
     n = len(nets_bps)
     if n < 8:
         return {
@@ -316,23 +336,47 @@ def compute_evolution_fitness(
     }
 
 
-def _precompute_multi_exit_candidate_table(
-    fee_oneway_bps: float,
-    slip_oneway_bps: float,
-    sample_stride_min: int = 15,
-) -> dict[str, Any]:
-    """Build 30-feature strictly causal table + exact Numba asymmetric outcomes for ALL 4 exit profiles."""
-    key = (round(fee_oneway_bps, 3), round(slip_oneway_bps, 3))
-    if key in _CAND_CACHE:
-        return _CAND_CACHE[key]
+def _precompute_gross_candidate_table(sample_stride_min: int = 15) -> dict[str, Any]:
+    """Build 30-feature strictly causal table + GROSS Numba asymmetric outcomes for ALL 4 exit profiles + causal macro pause gate.
+
+    Training on GROSS returns decouples price microstructure learning from fee tier, enabling exact economic thresholding
+    across MEXC 1.0bp Taker, MEXC 0.0bp Maker, and 0.3bp VIP tiers without re-running Numba!
+    """
+    parquet_path = get_active_1m_training_parquet()
+    mtime_key = f"{parquet_path}:{int(parquet_path.stat().st_mtime)}"
+    if mtime_key in _CAND_CACHE:
+        return _CAND_CACHE[mtime_key]
 
     use_cols = ["timestamp", "date_utc", "symbol", "open", "high", "low", "close"] + BASE_1M_FEATURES
     assert BANNED_LEAKY_COLS.isdisjoint(set(use_cols)), "Banned leaky column detected!"
-    df = pl.read_parquet(HFT_1M_PANEL_PATH, columns=use_cols).sort(["symbol", "timestamp"])
+    df = pl.read_parquet(parquet_path, columns=use_cols).sort(["symbol", "timestamp"])
 
-    all_ts, all_sym, all_X, all_op_next = [], [], [], []
-    prof_yl: dict[str, list[np.ndarray]] = {p: [] for p in EXIT_PROFILES}
-    prof_ys: dict[str, list[np.ndarray]] = {p: [] for p in EXIT_PROFILES}
+    # Align causal News / Macro Pre-Event Pause Gate from 15m panel via strictly backward join_asof
+    if HFT_15M_PANEL_PATH.exists():
+        ev_df = (
+            pl.read_parquet(HFT_15M_PANEL_PATH, columns=["timestamp", "symbol", "is_macro_pre", "is_event_active"])
+            .filter(pl.col("symbol") == "BTCUSDT")
+            .select(["timestamp", "is_macro_pre", "is_event_active"])
+            .unique("timestamp")
+            .sort("timestamp")
+        )
+        df = (
+            df.sort("timestamp")
+            .join_asof(ev_df, on="timestamp", strategy="backward", tolerance=12 * 3_600_000)
+            .with_columns(
+                [
+                    pl.col("is_macro_pre").fill_null(0.0),
+                    pl.col("is_event_active").fill_null(0.0),
+                ]
+            )
+            .sort(["symbol", "timestamp"])
+        )
+    else:
+        df = df.with_columns([pl.lit(0.0).alias("is_macro_pre"), pl.lit(0.0).alias("is_event_active")])
+
+    all_ts, all_sym, all_X, all_op_next, all_mp, all_ev = [], [], [], [], [], []
+    prof_gl: dict[str, list[np.ndarray]] = {p: [] for p in EXIT_PROFILES}
+    prof_gs: dict[str, list[np.ndarray]] = {p: [] for p in EXIT_PROFILES}
     prof_exl: dict[str, list[np.ndarray]] = {p: [] for p in EXIT_PROFILES}
     prof_exs: dict[str, list[np.ndarray]] = {p: [] for p in EXIT_PROFILES}
     prof_hll: dict[str, list[np.ndarray]] = {p: [] for p in EXIT_PROFILES}
@@ -351,12 +395,10 @@ def _precompute_multi_exit_candidate_table(
         idxs = np.arange(1440, n - 130, sample_stride_min, dtype=np.int64)
         m = len(idxs)
 
-        # Base 20 features
         b_map = {
             f: np.clip(np.nan_to_num(sdf[f].to_numpy()[idxs].astype(np.float64), nan=0.0, posinf=0.0, neginf=0.0), -5000.0, 5000.0)
             for f in BASE_1M_FEATURES
         }
-        # Engineer 10 strictly causal microstructure/cross-exchange interaction features
         eng_cols = [
             b_map["ret_15m_vol_norm"] - 0.5 * b_map["ret_60m_vol_norm"],
             b_map["imbalance_5m"] * b_map["vol_exp_15m_24h"],
@@ -374,16 +416,17 @@ def _precompute_multi_exit_candidate_table(
         all_sym.append(np.full(m, sym, dtype=object))
         all_X.append(X_sym)
         all_op_next.append(op[idxs + 1])
+        all_mp.append(sdf["is_macro_pre"].to_numpy()[idxs].astype(np.float64))
+        all_ev.append(sdf["is_event_active"].to_numpy()[idxs].astype(np.float64))
 
-        # Precompute exact independent Numba asymmetric outcomes for each of the 4 exit profiles
         for pname, (sl_m, tp_m, arm_m, tr_m) in EXIT_PROFILES.items():
             sl_a = np.clip(sl_m * rv60[idxs], 16.0, 95.0)
             tp_a = np.clip(tp_m * sl_a, 55.0, 360.0)
             arm_a = np.clip(arm_m * sl_a, 24.0, 145.0)
             tr_a = np.clip(tr_m * sl_a, 14.0, 85.0)
 
-            y_l = np.zeros(m, dtype=np.float64)
-            y_s = np.zeros(m, dtype=np.float64)
+            g_l = np.zeros(m, dtype=np.float64)
+            g_s = np.zeros(m, dtype=np.float64)
             ex_l = np.zeros(m, dtype=np.int64)
             ex_s = np.zeros(m, dtype=np.int64)
             hl_l = np.zeros(m, dtype=np.int64)
@@ -392,22 +435,22 @@ def _precompute_multi_exit_candidate_table(
             for off in range(9):
                 sub_pos = np.arange(off, m, 9)
                 sub_idx = idxs[sub_pos]
-                _, eb1, xb1, _, _, _, nt1, _, _ = _sim_hft_asym_runner_numba(
+                _, eb1, xb1, _, gr1, _, _, _, _ = _sim_hft_asym_runner_numba(
                     sub_idx, np.ones(len(sub_idx), dtype=np.int8),
                     sl_a[sub_pos], tp_a[sub_pos], arm_a[sub_pos], tr_a[sub_pos], 120,
-                    op, hi, lo, cl, fee_oneway_bps, slip_oneway_bps, 0,
+                    op, hi, lo, cl, 0.0, 0.0, 0,
                 )
-                _, eb2, xb2, _, _, _, nt2, _, _ = _sim_hft_asym_runner_numba(
+                _, eb2, xb2, _, gr2, _, _, _, _ = _sim_hft_asym_runner_numba(
                     sub_idx, -np.ones(len(sub_idx), dtype=np.int8),
                     sl_a[sub_pos], tp_a[sub_pos], arm_a[sub_pos], tr_a[sub_pos], 120,
-                    op, hi, lo, cl, fee_oneway_bps, slip_oneway_bps, 0,
+                    op, hi, lo, cl, 0.0, 0.0, 0,
                 )
-                y_l[sub_pos], y_s[sub_pos] = nt1, nt2
+                g_l[sub_pos], g_s[sub_pos] = gr1, gr2
                 ex_l[sub_pos], ex_s[sub_pos] = ts[xb1], ts[xb2]
                 hl_l[sub_pos], hl_s[sub_pos] = xb1 - eb1, xb2 - eb2
 
-            prof_yl[pname].append(y_l)
-            prof_ys[pname].append(y_s)
+            prof_gl[pname].append(g_l)
+            prof_gs[pname].append(g_s)
             prof_exl[pname].append(ex_l)
             prof_exs[pname].append(ex_s)
             prof_hll[pname].append(hl_l)
@@ -420,8 +463,8 @@ def _precompute_multi_exit_candidate_table(
         el = np.concatenate(prof_exl[pname])[order]
         es = np.concatenate(prof_exs[pname])[order]
         exits_out[pname] = {
-            "y_long": np.concatenate(prof_yl[pname])[order],
-            "y_short": np.concatenate(prof_ys[pname])[order],
+            "g_long": np.concatenate(prof_gl[pname])[order],
+            "g_short": np.concatenate(prof_gs[pname])[order],
             "exit_ts_long": el,
             "exit_ts_short": es,
             "exit_max": np.maximum(el, es),
@@ -429,40 +472,46 @@ def _precompute_multi_exit_candidate_table(
             "hold_short": np.concatenate(prof_hls[pname])[order],
         }
 
+    latest_bar_ms = int(df["timestamp"].max())
     res = {
         "ts": ts_all[order],
         "sym": np.concatenate(all_sym)[order],
         "X": np.vstack(all_X)[order],
         "entry_price": np.concatenate(all_op_next)[order],
+        "is_macro_pre": np.concatenate(all_mp)[order],
+        "is_event_active": np.concatenate(all_ev)[order],
         "exits": exits_out,
         "total_1m_bars": int(df.height),
+        "latest_bar_ms": latest_bar_ms,
+        "latest_bar_utc": dt.datetime.fromtimestamp(latest_bar_ms / 1000.0, tz=dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "uses_realtime_lake": bool(parquet_path == HFT_LIVE_MASTER_PARQUET),
+        "parquet_path": str(parquet_path),
     }
-    _CAND_CACHE[key] = res
+    _CAND_CACHE.clear()
+    _CAND_CACHE[mtime_key] = res
     return res
 
 
-def _fit_direction_pair(
-    kind: str,
-    X_tr: np.ndarray,
-    yl_tr: np.ndarray,
-    ys_tr: np.ndarray,
-    weights: np.ndarray,
-    seed: int = 42,
-):
+def _fit_direction_pair(kind: str, X_tr: np.ndarray, gl_tr: np.ndarray, gs_tr: np.ndarray, weights: np.ndarray, seed: int = 42):
     ml = _make_regressor(kind, seed=seed)
     ms = _make_regressor(kind, seed=seed + 7)
     with warnings.catch_warnings():
         warnings.filterwarnings("ignore", category=ConvergenceWarning)
         if kind == "ridge":
-            ml.fit(X_tr, np.clip(yl_tr, -120.0, 120.0), ridge__sample_weight=weights)
-            ms.fit(X_tr, np.clip(ys_tr, -120.0, 120.0), ridge__sample_weight=weights)
+            ml.fit(X_tr, np.clip(gl_tr, -120.0, 120.0), ridge__sample_weight=weights)
+            ms.fit(X_tr, np.clip(gs_tr, -120.0, 120.0), ridge__sample_weight=weights)
         else:
-            ml.fit(X_tr, yl_tr, sample_weight=weights)
-            ms.fit(X_tr, ys_tr, sample_weight=weights)
+            ml.fit(X_tr, gl_tr, sample_weight=weights)
+            ms.fit(X_tr, gs_tr, sample_weight=weights)
     return ml, ms
 
 
-def _summarize_trade_stream(trades: list[dict[str, Any]], oos_days: int = 60, initial_capital: float = 10_000.0, notional: float = 2_000.0) -> dict[str, Any]:
+def _summarize_trade_stream(
+    trades: list[dict[str, Any]],
+    oos_days: float = 60.0,
+    initial_capital: float = 10_000.0,
+    notional: float = 2_000.0,
+) -> dict[str, Any]:
     nets = np.array([t["net_bps"] for t in trades], dtype=np.float64)
     m = compute_metrics(nets, initial_capital, notional)
     wins = nets[nets > 0]
@@ -492,15 +541,17 @@ def _summarize_trade_stream(trades: list[dict[str, Any]], oos_days: int = 60, in
 
     day_pnls = np.array([c["day_pnl_usd"] for c in curve], dtype=np.float64)
     ann_sharpe = round(float(np.mean(day_pnls) / (np.std(day_pnls, ddof=1) + 1e-9) * np.sqrt(365.0)), 2) if len(day_pnls) >= 5 else 0.0
-    ann_ret = round(m["return_pct"] * (365.0 / max(oos_days, 1)), 1)
+    ann_ret = round(m["return_pct"] * (365.0 / max(oos_days, 1.0)), 1)
     calmar = round(ann_ret / max(m["max_dd_pct"], 0.5), 2)
+    avg_gross = round(float(np.mean([t.get("gross_bps", t["net_bps"]) for t in trades])), 2) if trades else 0.0
     return {
         "trades": m["trade_count"],
-        "trades_per_day": round(m["trade_count"] / max(oos_days, 1), 1),
+        "trades_per_day": round(m["trade_count"] / max(oos_days, 1.0), 1),
         "win_rate_pct": round(m["win_rate"] * 100.0, 1),
         "avg_win_bps": avg_w,
         "avg_loss_bps": avg_l,
         "payoff_ratio": payoff,
+        "avg_gross_bps": avg_gross,
         "avg_net_bps": round(m["avg_net_bps"], 2),
         "profit_factor": round(m["profit_factor"], 2),
         "return_pct": round(m["return_pct"], 2),
@@ -516,49 +567,54 @@ def _summarize_trade_stream(trades: list[dict[str, Any]], oos_days: int = 60, in
 
 
 def run_60d_auto_evolution_experiment(
-    fee_oneway_bps: float = 0.3,
-    slip_oneway_bps: float = 0.2,
+    fee_oneway_bps: float = 1.0,
+    slip_oneway_bps: float = 0.3,
     retrain_hours: int = 6,
-    edge_threshold_bps: float = 4.0,
+    edge_threshold_bps: float | None = None,
     max_dd_veto_pct: float = 6.0,
     seed: int = 42,
 ) -> dict[str, Any]:
-    """10-Direction Multi-Paradigm Local Black-Box Auto-Evolution Engine (每轮 10 方向并发进化择优).
+    """MEXC 1.0bp-Fee Optimized 10-Direction Auto-Evolver (Gross-Target 3-Seed Bagged GBDT + News Macro Pause Gate).
 
-    - Competes 10 genuinely distinct quant directions (different factor universes, algorithms, decay horizons,
-      edge thresholds & asymmetric exit structures) PLUS the frozen Incumbent Champion in a zero-leakage Shadow Arena!
-    - Shadow Patrol checks every `patrol_hours = 6h` (268 checks over 60 days); all 10 directions retrain in parallel
-      strictly on purged past data (`exit_ts <= T`) every `fit_every_hours` (24h in 60d historical sim for fast ~22s
-      execution; every `retrain_hours` = 6h in live 24/7 daemon!).
-    - Promotion Gate (保优淘汰): ONLY promotes the #1 direction out of all 10 when it beats the frozen Incumbent
-      on trailing 10d OOS Shadow Fitness AND passes hard risk veto (`DD <= 6%`, `net > 0`).
+    - Trains strictly on cost-free GROSS asymmetric returns on `hft_1m_live_master.parquet` (includes live synced 1m bars!).
+    - Applies the Economic Edge-to-Cost Rule (`edge_thr = max(6.0, 6.0 * RT_cost)` -> ~16bp at MEXC 1.0bp Taker, ~6bp at 0.3bp VIP)
+      so single-trade gross edge comfortably exceeds real 1.0bp/side MEXC API fees + slippage.
+    - Integrates causal News/Macro Pre-Event Pause Gate (`is_macro_pre`) to skip CPI/FOMC/NFP double-wick sweeps.
     """
     t0 = time.perf_counter()
-    tbl = _precompute_multi_exit_candidate_table(fee_oneway_bps=fee_oneway_bps, slip_oneway_bps=slip_oneway_bps)
+    tbl = _precompute_gross_candidate_table()
     ts, sym, X, ep = tbl["ts"], tbl["sym"], tbl["X"], tbl["entry_price"]
+    mp_arr = tbl["is_macro_pre"]
     exits = tbl["exits"]
 
-    start_ms = int(ts[0]) + 22 * 86_400_000   # 8d initial shadow arena seeding
+    rt_cost = 2.0 * (fee_oneway_bps + slip_oneway_bps)
+    maker_rt_cost = 2.0 * slip_oneway_bps  # MEXC 0.0bp Maker + conservative slip
+    if edge_threshold_bps is None:
+        # Pure Economic Edge-to-Cost Ratio Rule (zero OOS tuning): require predicted gross edge >= 6x round-trip cost (min 6bp)
+        edge_threshold_bps = round(max(6.0, 6.0 * rt_cost), 1)
+
+    start_ms = int(ts[0]) + 22 * 86_400_000
     eval_start_ms = int(ts[0]) + 30 * 86_400_000
     end_ms = int(ts[-1])
-    patrol_ms = 6 * 3_600_000                 # 6-hour shadow patrol & promotion cadence
-    fit_interval_ms = max(retrain_hours, 48) * 3_600_000  # Retrain all 10 directions every 48h in 60d sim (~35s) while patrolling every 6h
-    shadow_win_ms = 20 * 86_400_000           # 20-day Bonferroni-adjusted Shadow Window (prevents 10-way multiple-testing noise!)
-    min_hold_lock_ms = 120 * 3_600_000        # 5-day anti-whipsaw lock after promotion
+    oos_days = max((end_ms - eval_start_ms) / 86_400_000.0, 1.0)
+    patrol_ms = 6 * 3_600_000
+    fit_interval_ms = max(retrain_hours, 48) * 3_600_000
+    shadow_win_ms = 20 * 86_400_000
+    min_hold_lock_ms = 120 * 3_600_000
 
-    # Pre-index feature columns for all 10 directions
     core18_cols = np.arange(len(CORE_18_FEATURES), dtype=np.int64)
     dir_col_idx = {d["id"]: np.array([FEAT_IDX[f] for f in d["features"]], dtype=np.int64) for d in DIRECTION_SPECS}
 
-    # Train V0 Base Champion & Static Frozen Benchmark strictly BEFORE `eval_start_ms` on clean 18 stationary features
+    # Train V0 Base Champion (Gross-Target 3-Seed Bagged GBDT) strictly BEFORE `eval_start_ms`
     std_ex = exits["std_asym"]
     v0_mask = (std_ex["exit_max"] <= eval_start_ms) & (ts >= eval_start_ms - 16 * 86_400_000)
     age_v0 = np.maximum((eval_start_ms - ts[v0_mask]) / 86_400_000.0, 0.0)
     w_v0 = np.exp(-np.log(2.0) * age_v0 / 5.0)
-    v0_ml, v0_ms = _fit_direction_pair("hgb_med", X[v0_mask][:, core18_cols], std_ex["y_long"][v0_mask], std_ex["y_short"][v0_mask], w_v0, seed=seed)
+    v0_ml, v0_ms = _fit_direction_pair(
+        "hgb_bag3", X[v0_mask][:, core18_cols], std_ex["g_long"][v0_mask], std_ex["g_short"][v0_mask], w_v0, seed=seed
+    )
 
-    # Frozen Incumbent Champion state
-    incumbent_version = "CHAMP_V0_BASE"
+    incumbent_version = "CHAMP_V0_BAG3_1BP"
     incumbent_source = "DIR_01_CORE18_16D"
     incumbent_exit_prof = "std_asym"
     incumbent_cols = core18_cols.copy()
@@ -568,6 +624,7 @@ def run_60d_auto_evolution_experiment(
     incumbent_busy: dict[str, int] = {}
     last_promo_ms = eval_start_ms
     promo_count = 0
+    macro_paused_eval = 0
 
     shadow_hist: dict[str, list[tuple[int, float]]] = {d["id"]: [] for d in DIRECTION_SPECS}
     dir_busy: dict[str, dict[str, int]] = {d["id"]: {} for d in DIRECTION_SPECS}
@@ -575,6 +632,7 @@ def run_60d_auto_evolution_experiment(
     latest_models: dict[str, tuple[Any, Any]] = {}
 
     champion_trades: list[dict[str, Any]] = []
+    champion_maker_trades: list[dict[str, Any]] = []
     static_trades: list[dict[str, Any]] = []
     evolution_ledger: list[dict[str, Any]] = []
     version_cycles: dict[str, int] = {incumbent_version: 0}
@@ -584,12 +642,10 @@ def run_60d_auto_evolution_experiment(
     roll_times = list(range(start_ms, end_ms, patrol_ms))
     spec_by_id = {d["id"]: d for d in DIRECTION_SPECS}
 
-    # Run sequentially at outer level so HistGradientBoostingRegressor uses OpenMP cleanly without thread thrashing
     for cyc_i, t_roll in enumerate(roll_times):
         t_next = min(t_roll + patrol_ms, end_ms + 1)
         is_eval = t_roll >= eval_start_ms
 
-        # 1. Retrain ALL 10 directions strictly on Purged Past Data (`exit_max <= t_roll`)
         if last_fit_ms < 0 or (t_roll - last_fit_ms) >= fit_interval_ms:
             end_pos = int(np.searchsorted(ts, t_roll, side="right"))
             for di, dspec in enumerate(DIRECTION_SPECS):
@@ -606,14 +662,14 @@ def run_60d_auto_evolution_experiment(
                 latest_models[did] = _fit_direction_pair(
                     dspec["kind"],
                     X[tr_idx][:, cols],
-                    ep_d["y_long"][tr_idx],
-                    ep_d["y_short"][tr_idx],
+                    ep_d["g_long"][tr_idx],
+                    ep_d["g_short"][tr_idx],
                     w_tr,
                     seed=seed + di * 3,
                 )
             last_fit_ms = t_roll
 
-        # 2. Score Frozen Incumbent + ALL 10 Directions strictly on trailing 10d OOS shadow trades
+        # Score Incumbent + ALL 10 Directions on trailing 20d OOS shadow net returns
         inc_nets = np.array([nb for (et, nb) in incumbent_shadow if (t_roll - shadow_win_ms) <= et <= t_roll], dtype=np.float64)
         inc_st = compute_evolution_fitness(inc_nets, max_dd_veto_pct=max_dd_veto_pct)
         inc_st["challenger_id"] = incumbent_version
@@ -643,7 +699,7 @@ def run_60d_auto_evolution_experiment(
         scoreboard.sort(key=lambda r: -r["fitness"])
         latest_scoreboard = scoreboard
 
-        # 3. 10-Direction Bonferroni-Adjusted Evolutionary Selection Gate (保优淘汰 — 防止 10 方向多重检验过拟合!)
+        # 10-Direction Bonferroni-Adjusted Promotion Gate (保优淘汰)
         if is_eval and best_dir_id is not None:
             best_row = next((r for r in scoreboard if r["challenger_id"] == best_dir_id), None)
             can_switch = (t_roll - last_promo_ms) >= min_hold_lock_ms
@@ -652,7 +708,7 @@ def run_60d_auto_evolution_experiment(
             chal_strong = (
                 best_row is not None
                 and best_row["trades"] >= 25
-                and best_row["avg_net_bps"] >= 1.5
+                and best_row["avg_net_bps"] >= 2.0
                 and best_row["payoff_ratio"] >= 1.25
             )
             should_promote = chal_strong and can_switch and (
@@ -681,129 +737,138 @@ def run_60d_auto_evolution_experiment(
                         "winning_category": win_spec["category"],
                         "new_fitness": round(best_dir_fit, 3),
                         "old_fitness": round(inc_fit, 3) if inc_ok else -999.0,
-                        "reason": f"10方向竞技优胜者 {win_spec['label']} 10日阴影 Fitness {best_dir_fit:+.2f} 击败现任 ({inc_fit:+.2f}) -> 保优晋级",
+                        "reason": f"10方向竞技优胜者 {win_spec['label']} 20日阴影 Fitness {best_dir_fit:+.2f} 击败现任 ({inc_fit:+.2f}) -> 保优晋级",
                     }
                 )
         if is_eval:
             version_cycles[incumbent_version] = version_cycles.get(incumbent_version, 0) + 1
 
-        # 4. Forward-Evaluate ALL 10 Directions + Incumbent + Static on untouched `[t_roll, t_next)`
         win_idx = np.flatnonzero((ts >= t_roll) & (ts < t_next))
         if len(win_idx) == 0:
             continue
         X_win = X[win_idx]
 
-        # 4A. Shadow Arena forward tracking for all 10 directions
+        # 4A. Shadow Arena tracking for all 10 directions
         for dspec in DIRECTION_SPECS:
             did = dspec["id"]
             if did not in latest_models:
                 continue
             ml, ms = latest_models[did]
             Xw = X_win[:, dir_col_idx[did]]
-            pl_w = np.clip(ml.predict(Xw), -40.0, 40.0)
-            ps_w = np.clip(ms.predict(Xw), -40.0, 40.0)
+            pl_w = np.clip(ml.predict(Xw), -60.0, 60.0)
+            ps_w = np.clip(ms.predict(Xw), -60.0, 60.0)
             ep_d = exits[dspec["exit_profile"]]
             e_thr = edge_threshold_bps * float(dspec["edge_mult"])
             bm = dir_busy[did]
             for j, gi in enumerate(win_idx):
+                if mp_arr[gi] > 0.5:
+                    continue
                 s_name, t_now = str(sym[gi]), int(ts[gi])
                 if t_now <= bm.get(s_name, -1):
                     continue
                 el, es = float(pl_w[j]), float(ps_w[j])
                 if el >= e_thr and el > es:
-                    shadow_hist[did].append((int(ep_d["exit_ts_long"][gi]), float(ep_d["y_long"][gi])))
+                    shadow_hist[did].append((int(ep_d["exit_ts_long"][gi]), float(ep_d["g_long"][gi]) - rt_cost))
                     bm[s_name] = int(ep_d["exit_ts_long"][gi]) + 15 * 60_000
                 elif es >= e_thr and es > el:
-                    shadow_hist[did].append((int(ep_d["exit_ts_short"][gi]), float(ep_d["y_short"][gi])))
+                    shadow_hist[did].append((int(ep_d["exit_ts_short"][gi]), float(ep_d["g_short"][gi]) - rt_cost))
                     bm[s_name] = int(ep_d["exit_ts_short"][gi]) + 15 * 60_000
 
-        # 4B. Execute Frozen Incumbent Champion
+        # 4B. Execute Frozen Incumbent Champion (with News Macro Pre-Event Pause Gate!)
         inc_ep = exits[incumbent_exit_prof]
         Xw_inc = X_win[:, incumbent_cols]
-        pl_inc = np.clip(incumbent_ml.predict(Xw_inc), -40.0, 40.0)
-        ps_inc = np.clip(incumbent_ms.predict(Xw_inc), -40.0, 40.0)
+        pl_inc = np.clip(incumbent_ml.predict(Xw_inc), -60.0, 60.0)
+        ps_inc = np.clip(incumbent_ms.predict(Xw_inc), -60.0, 60.0)
         for j, gi in enumerate(win_idx):
+            if mp_arr[gi] > 0.5:
+                if is_eval:
+                    macro_paused_eval += 1
+                continue
             s_name, t_now = str(sym[gi]), int(ts[gi])
             if t_now <= incumbent_busy.get(s_name, -1):
                 continue
             el, es = float(pl_inc[j]), float(ps_inc[j])
             if el >= incumbent_edge and el > es:
-                ex_t, nb = int(inc_ep["exit_ts_long"][gi]), float(inc_ep["y_long"][gi])
+                ex_t, gb = int(inc_ep["exit_ts_long"][gi]), float(inc_ep["g_long"][gi])
+                nb = gb - rt_cost
                 incumbent_shadow.append((ex_t, nb))
                 incumbent_busy[s_name] = ex_t + 15 * 60_000
                 if is_eval:
-                    champion_trades.append(
-                        {
-                            "champion": incumbent_version, "symbol": s_name, "direction": "LONG",
-                            "entry_time": t_now, "exit_time": ex_t,
-                            "entry_utc": dt.datetime.fromtimestamp(t_now / 1000.0, tz=dt.timezone.utc).strftime("%Y-%m-%d %H:%M"),
-                            "entry_price": round(float(ep[gi]), 4), "holding_min": int(inc_ep["hold_long"][gi]),
-                            "pred_edge_bps": round(el, 2), "net_bps": round(nb, 2),
-                        }
-                    )
+                    rec = {
+                        "champion": incumbent_version, "symbol": s_name, "direction": "LONG",
+                        "entry_time": t_now, "exit_time": ex_t,
+                        "entry_utc": dt.datetime.fromtimestamp(t_now / 1000.0, tz=dt.timezone.utc).strftime("%Y-%m-%d %H:%M"),
+                        "entry_price": round(float(ep[gi]), 4), "holding_min": int(inc_ep["hold_long"][gi]),
+                        "pred_edge_bps": round(el, 2), "gross_bps": round(gb, 2), "net_bps": round(nb, 2),
+                    }
+                    champion_trades.append(rec)
+                    champion_maker_trades.append({**rec, "net_bps": round(gb - maker_rt_cost, 2)})
             elif es >= incumbent_edge and es > el:
-                ex_t, nb = int(inc_ep["exit_ts_short"][gi]), float(inc_ep["y_short"][gi])
+                ex_t, gb = int(inc_ep["exit_ts_short"][gi]), float(inc_ep["g_short"][gi])
+                nb = gb - rt_cost
                 incumbent_shadow.append((ex_t, nb))
                 incumbent_busy[s_name] = ex_t + 15 * 60_000
                 if is_eval:
-                    champion_trades.append(
-                        {
-                            "champion": incumbent_version, "symbol": s_name, "direction": "SHORT",
-                            "entry_time": t_now, "exit_time": ex_t,
-                            "entry_utc": dt.datetime.fromtimestamp(t_now / 1000.0, tz=dt.timezone.utc).strftime("%Y-%m-%d %H:%M"),
-                            "entry_price": round(float(ep[gi]), 4), "holding_min": int(inc_ep["hold_short"][gi]),
-                            "pred_edge_bps": round(es, 2), "net_bps": round(nb, 2),
-                        }
-                    )
+                    rec = {
+                        "champion": incumbent_version, "symbol": s_name, "direction": "SHORT",
+                        "entry_time": t_now, "exit_time": ex_t,
+                        "entry_utc": dt.datetime.fromtimestamp(t_now / 1000.0, tz=dt.timezone.utc).strftime("%Y-%m-%d %H:%M"),
+                        "entry_price": round(float(ep[gi]), 4), "holding_min": int(inc_ep["hold_short"][gi]),
+                        "pred_edge_bps": round(es, 2), "gross_bps": round(gb, 2), "net_bps": round(nb, 2),
+                    }
+                    champion_trades.append(rec)
+                    champion_maker_trades.append({**rec, "net_bps": round(gb - maker_rt_cost, 2)})
 
-        # 4C. Static Frozen V0 Benchmark (uses clean 18 stationary features)
+        # 4C. Static Frozen V0 Benchmark
         if is_eval:
             Xw_v0 = X_win[:, core18_cols]
-            pl_st = np.clip(v0_ml.predict(Xw_v0), -40.0, 40.0)
-            ps_st = np.clip(v0_ms.predict(Xw_v0), -40.0, 40.0)
+            pl_st = np.clip(v0_ml.predict(Xw_v0), -60.0, 60.0)
+            ps_st = np.clip(v0_ms.predict(Xw_v0), -60.0, 60.0)
             for j, gi in enumerate(win_idx):
+                if mp_arr[gi] > 0.5:
+                    continue
                 s_name, t_now = str(sym[gi]), int(ts[gi])
                 if t_now <= static_busy.get(s_name, -1):
                     continue
                 el, es = float(pl_st[j]), float(ps_st[j])
                 if el >= edge_threshold_bps and el > es:
-                    ex_t, nb = int(std_ex["exit_ts_long"][gi]), float(std_ex["y_long"][gi])
+                    ex_t, gb = int(std_ex["exit_ts_long"][gi]), float(std_ex["g_long"][gi])
                     static_trades.append(
                         {
                             "champion": "STATIC_FROZEN_V0", "symbol": s_name, "direction": "LONG",
                             "entry_time": t_now, "exit_time": ex_t,
                             "entry_utc": dt.datetime.fromtimestamp(t_now / 1000.0, tz=dt.timezone.utc).strftime("%Y-%m-%d %H:%M"),
                             "entry_price": round(float(ep[gi]), 4), "holding_min": int(std_ex["hold_long"][gi]),
-                            "pred_edge_bps": round(el, 2), "net_bps": round(nb, 2),
+                            "pred_edge_bps": round(el, 2), "gross_bps": round(gb, 2), "net_bps": round(gb - rt_cost, 2),
                         }
                     )
                     static_busy[s_name] = ex_t + 15 * 60_000
                 elif es >= edge_threshold_bps and es > el:
-                    ex_t, nb = int(std_ex["exit_ts_short"][gi]), float(std_ex["y_short"][gi])
+                    ex_t, gb = int(std_ex["exit_ts_short"][gi]), float(std_ex["g_short"][gi])
                     static_trades.append(
                         {
                             "champion": "STATIC_FROZEN_V0", "symbol": s_name, "direction": "SHORT",
                             "entry_time": t_now, "exit_time": ex_t,
                             "entry_utc": dt.datetime.fromtimestamp(t_now / 1000.0, tz=dt.timezone.utc).strftime("%Y-%m-%d %H:%M"),
                             "entry_price": round(float(ep[gi]), 4), "holding_min": int(std_ex["hold_short"][gi]),
-                            "pred_edge_bps": round(es, 2), "net_bps": round(nb, 2),
+                            "pred_edge_bps": round(es, 2), "gross_bps": round(gb, 2), "net_bps": round(gb - rt_cost, 2),
                         }
                     )
                     static_busy[s_name] = ex_t + 15 * 60_000
 
     champion_trades.sort(key=lambda r: r["exit_time"])
+    champion_maker_trades.sort(key=lambda r: r["exit_time"])
     static_trades.sort(key=lambda r: r["exit_time"])
 
-    evo_stats = _summarize_trade_stream(champion_trades, oos_days=60)
-    static_stats = _summarize_trade_stream(static_trades, oos_days=60)
+    evo_stats = _summarize_trade_stream(champion_trades, oos_days=oos_days)
+    maker_stats = _summarize_trade_stream(champion_maker_trades, oos_days=oos_days)
+    static_stats = _summarize_trade_stream(static_trades, oos_days=oos_days)
 
-    # Also summarize full 60-day OOS shadow performance of ALL 10 directions for transparent 10-way comparison!
     directions_60d_ranking: list[dict[str, Any]] = []
     for dspec in DIRECTION_SPECS:
         did = dspec["id"]
         d_nets = np.array([nb for (et, nb) in shadow_hist[did] if et >= eval_start_ms], dtype=np.float64)
         st60 = compute_evolution_fitness(d_nets, max_dd_veto_pct=15.0)
-        # Compute 60d return & PF cleanly
         m60 = compute_metrics(d_nets, 10_000.0, 2_000.0)
         directions_60d_ranking.append(
             {
@@ -815,13 +880,13 @@ def run_60d_auto_evolution_experiment(
                 "lookback_days": dspec["lookback_days"],
                 "desc": dspec["desc"],
                 "oos_trades": m60["trade_count"],
-                "trades_per_day": round(m60["trade_count"] / 60.0, 1),
+                "trades_per_day": round(m60["trade_count"] / oos_days, 1),
                 "win_rate_pct": round(m60["win_rate"] * 100.0, 1),
                 "payoff_ratio": st60["payoff_ratio"],
                 "avg_net_bps": round(m60["avg_net_bps"], 2),
                 "profit_factor": round(m60["profit_factor"], 2),
                 "return_60d_pct": round(m60["return_pct"], 2),
-                "ann_return_pct": round(m60["return_pct"] * (365.0 / 60.0), 1),
+                "ann_return_pct": round(m60["return_pct"] * (365.0 / oos_days), 1),
                 "max_dd_pct": round(m60["max_dd_pct"], 2),
                 "fitness_10d": next((x["fitness"] for x in latest_scoreboard if x["challenger_id"] == did), -999.0),
                 "vetoed_10d": next((x["vetoed"] for x in latest_scoreboard if x["challenger_id"] == did), True),
@@ -842,6 +907,7 @@ def run_60d_auto_evolution_experiment(
             "source_direction": incumbent_source,
             "exit_profile": incumbent_exit_prof,
             "edge_threshold_bps": incumbent_edge,
+            "target_mode": "GROSS_ASYM_BPS",
             "features": ALL_30_FEATURES,
             "incumbent_cols": incumbent_cols,
             "champion_models": (incumbent_ml, incumbent_ms),
@@ -849,10 +915,14 @@ def run_60d_auto_evolution_experiment(
             "fee_oneway_bps": fee_oneway_bps,
             "slip_oneway_bps": slip_oneway_bps,
             "retrain_hours": retrain_hours,
+            "training_data_latest_utc": tbl["latest_bar_utc"],
+            "uses_realtime_lake": tbl["uses_realtime_lake"],
         },
         EVOLVER_CHAMPION_PATH,
     )
 
+    eval_start_str = dt.datetime.fromtimestamp(eval_start_ms / 1000.0, tz=dt.timezone.utc).strftime("%Y-%m-%d")
+    eval_end_str = dt.datetime.fromtimestamp(end_ms / 1000.0, tz=dt.timezone.utc).strftime("%Y-%m-%d")
     summary = {
         "generated_at_utc": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "elapsed_seconds": round(time.perf_counter() - t0, 2),
@@ -861,7 +931,11 @@ def run_60d_auto_evolution_experiment(
         "total_features_count": len(ALL_30_FEATURES),
         "total_evolution_cycles": len(roll_times),
         "promotions_count": promo_count,
-        "eval_span": "60天 · 10方向并发自进化盲测 (2026-10-15 -> 2026-12-13)",
+        "eval_span": f"{oos_days:.0f}天 · 抹茶1.0bp费率优化 10方向盲测 ({eval_start_str} -> {eval_end_str})",
+        "training_data_latest_utc": tbl["latest_bar_utc"],
+        "training_total_bars": tbl["total_1m_bars"],
+        "uses_realtime_lake": tbl["uses_realtime_lake"],
+        "news_macro_paused_eval_bars": macro_paused_eval,
         "fee_oneway_bps": fee_oneway_bps,
         "slip_oneway_bps": slip_oneway_bps,
         "edge_threshold_bps": edge_threshold_bps,
@@ -869,8 +943,9 @@ def run_60d_auto_evolution_experiment(
         "active_champion": incumbent_version,
         "active_champion_source": incumbent_source,
         "model_path": str(EVOLVER_CHAMPION_PATH),
-        "zero_leakage_note": "Strictly Purged Rolling Split across 10 orthogonal directions (30 strictly causal features, 4 exit profiles, 3 algorithm families): every direction trains ONLY on exit_ts <= T and competes on 10d OOS Shadow Fitness.",
+        "zero_leakage_note": "Gross-Target 3-Seed Bagged GBDT + Causal Macro Pre-Event Pause Gate + Strictly Purged Rolling Split across 10 orthogonal directions (trained on live-synced incremental 1m data lake).",
         "evolving_oos": evo_stats,
+        "mexc_maker_0bp_oos": maker_stats,
         "static_oos": static_stats,
         "evolution_vs_static_delta": {
             "avg_net_bps_diff": round(evo_stats["avg_net_bps"] - static_stats["avg_net_bps"], 2),
@@ -891,13 +966,14 @@ def run_60d_auto_evolution_experiment(
 
 
 class LocalHftEvolverDaemon:
-    """Background 24/7 Local 10-Direction Auto-Evolution Daemon (retrains every 6 hours, Option B)."""
+    """Background 24/7 Local 10-Direction Auto-Evolution Daemon (auto-syncs live 1m training data before every run!)."""
 
     def __init__(self, retrain_hours: int = 6):
         self.retrain_hours = retrain_hours
         self.is_running = False
         self.last_cycle_utc = ""
         self.cycles_completed = 0
+        self.last_sync_info: dict[str, Any] = {}
         self._stop_evt = threading.Event()
         self._thread: threading.Thread | None = None
         self._lock = threading.Lock()
@@ -910,6 +986,7 @@ class LocalHftEvolverDaemon:
                 "retrain_hours": self.retrain_hours,
                 "last_cycle_utc": self.last_cycle_utc or summary.get("generated_at_utc", ""),
                 "cycles_completed": self.cycles_completed,
+                "last_sync_info": self.last_sync_info,
             },
             "summary": summary,
         }
@@ -919,7 +996,7 @@ class LocalHftEvolverDaemon:
             return run_60d_auto_evolution_experiment(retrain_hours=self.retrain_hours)
         return json.loads(EVOLVER_SUMMARY_PATH.read_text(encoding="utf-8"))
 
-    def start(self, fee_oneway_bps: float = 0.3, retrain_hours: int = 6) -> dict[str, Any]:
+    def start(self, fee_oneway_bps: float = 1.0, retrain_hours: int = 6) -> dict[str, Any]:
         self.retrain_hours = retrain_hours
         self.is_running = True
         self._stop_evt.clear()
@@ -937,14 +1014,20 @@ class LocalHftEvolverDaemon:
 
     def run_now(
         self,
-        fee_oneway_bps: float = 0.3,
-        slip_oneway_bps: float = 0.2,
+        fee_oneway_bps: float = 1.0,
+        slip_oneway_bps: float = 0.3,
         retrain_hours: int = 6,
-        edge_threshold_bps: float = 4.0,
+        edge_threshold_bps: float | None = None,
         max_dd_veto_pct: float = 6.0,
+        sync_live_first: bool = True,
     ) -> dict[str, Any]:
         with self._lock:
             self.retrain_hours = retrain_hours
+            if sync_live_first:
+                try:
+                    self.last_sync_info = sync_live_1m_training_lake()
+                except Exception:
+                    pass
             res = run_60d_auto_evolution_experiment(
                 fee_oneway_bps=fee_oneway_bps,
                 slip_oneway_bps=slip_oneway_bps,
@@ -964,7 +1047,7 @@ class LocalHftEvolverDaemon:
             try:
                 if not self.is_running:
                     break
-                self.run_now(fee_oneway_bps=fee_oneway_bps, retrain_hours=self.retrain_hours)
+                self.run_now(fee_oneway_bps=fee_oneway_bps, retrain_hours=self.retrain_hours, sync_live_first=True)
             except Exception:
                 pass
             self._stop_evt.wait(interval_sec)

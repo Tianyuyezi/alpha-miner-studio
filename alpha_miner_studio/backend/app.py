@@ -27,9 +27,11 @@ from engine.blackbox.router import (
 )
 from engine.hft.auto_evolver import LocalHftEvolverDaemon
 from engine.hft.hft_engine import load_hft_research_summary, run_hft_research_experiment
+from engine.hft.live_data_sync import sync_live_1m_training_lake
 from engine.hft.live_monitor import (
     close_live_hft_position,
     get_live_hft_monitor,
+    live_paper_daemon,
     reset_live_hft_paper,
     tick_live_hft_paper,
 )
@@ -97,10 +99,10 @@ class HftRunReq(BaseModel):
 
 
 class HftEvolverRunReq(BaseModel):
-    fee_oneway_bps: float = 0.3
-    slip_oneway_bps: float = 0.2
+    fee_oneway_bps: float = 1.0
+    slip_oneway_bps: float = 0.3
     retrain_hours: int = 6
-    edge_threshold_bps: float = 4.0
+    edge_threshold_bps: float | None = None
     max_dd_veto_pct: float = 6.0
 
 
@@ -535,8 +537,33 @@ def api_hft_evolver_live_close(position_id: str, symbol: str = Query("BTCUSDT"))
 
 
 @app.post("/api/hft/evolver/live-reset")
-def api_hft_evolver_live_reset(symbol: str = Query("BTCUSDT")):
-    return reset_live_hft_paper(symbol=symbol)
+def api_hft_evolver_live_reset(
+    symbol: str = Query("BTCUSDT"),
+    fee_oneway_bps: float = Query(1.0),
+    slip_oneway_bps: float = Query(0.3),
+):
+    return reset_live_hft_paper(symbol=symbol, fee_oneway_bps=fee_oneway_bps, slip_oneway_bps=slip_oneway_bps)
+
+
+@app.post("/api/hft/evolver/live-daemon/start")
+def api_hft_live_daemon_start(
+    symbol: str = Query("BTCUSDT"),
+    fee_oneway_bps: float = Query(1.0),
+    slip_oneway_bps: float = Query(0.3),
+):
+    live_paper_daemon.start(fee_oneway_bps=fee_oneway_bps, slip_oneway_bps=slip_oneway_bps)
+    return get_live_hft_monitor(symbol=symbol, force_refresh=False)
+
+
+@app.post("/api/hft/evolver/live-daemon/stop")
+def api_hft_live_daemon_stop(symbol: str = Query("BTCUSDT")):
+    live_paper_daemon.stop()
+    return get_live_hft_monitor(symbol=symbol, force_refresh=False)
+
+
+@app.post("/api/hft/evolver/sync-data")
+def api_hft_sync_live_training_data():
+    return sync_live_1m_training_lake()
 
 
 # Serve built production React frontend if `frontend/dist` exists
