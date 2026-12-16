@@ -21,24 +21,27 @@ env/
 dist/
 build/
 
-# Node / Frontend
+# Node / Frontend (keep prebuilt alpha_miner_studio/frontend/dist/ so GitHub users can run immediately!)
 node_modules/
-frontend/dist/
 *.tsbuildinfo
+!alpha_miner_studio/frontend/dist/
+!alpha_miner_studio/frontend/dist/**
 
-# Local Data Lakes, SQLite Databases, Trained Model Weights & Experiment Artifacts
+# Large raw tick data & scratch experiment artifacts (excluded from Git)
 alpha_miner/data/
 alpha_miner/experiments/
-alpha_miner_studio/storage/
-*.parquet
-*.db
-*.db-shm
-*.db-wal
-*.sqlite*
-*.joblib
-*.pkl
 *.zip
 *.log
+*.db-shm
+*.db-wal
+
+# Alpha Miner Studio storage: ignore raw/redundant caches, KEEP portable runtime Parquet + SQLite + Models!
+alpha_miner_studio/storage/raw/
+alpha_miner_studio/storage/parquet/*
+!alpha_miner_studio/storage/parquet/studio_master_panel_15m.parquet
+!alpha_miner_studio/storage/parquet/studio_candles_1h.parquet
+!alpha_miner_studio/storage/parquet/hft_1m_live_master.parquet
+!alpha_miner_studio/storage/parquet/coinbase_BTCUSD_15m_2026-06-17_to_2026-12-13.parquet
 
 # Secrets / Environment Files (never commit)
 .env

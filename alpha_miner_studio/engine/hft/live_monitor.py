@@ -357,7 +357,18 @@ def fetch_live_1m_bundle(force_refresh: bool = False) -> dict[str, Any]:
 
 def _load_champion_artifact(artifact_path: str = "") -> dict[str, Any]:
     from pathlib import Path
-    target = Path(artifact_path) if artifact_path and Path(artifact_path).exists() else EVOLVER_CHAMPION_PATH
+    from engine.registry.store import STUDIO_ROOT
+    target = EVOLVER_CHAMPION_PATH
+    if artifact_path:
+        p = Path(artifact_path)
+        if p.exists():
+            target = p
+        elif (STUDIO_ROOT / p).exists():
+            target = STUDIO_ROOT / p
+        elif "storage/" in artifact_path:
+            cand = STUDIO_ROOT / "storage" / artifact_path.split("storage/", 1)[1]
+            if cand.exists():
+                target = cand
     if not target.exists():
         run_60d_auto_evolution_experiment()
         target = EVOLVER_CHAMPION_PATH

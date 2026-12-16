@@ -1,0 +1,483 @@
+{
+  "model_name": "AlphaMiner Local Black-Box Router v1 (HGB + RF + Neural MLP)",
+  "model_path": "storage/models/blackbox_router.joblib",
+  "signals_parquet": "storage/models/blackbox_historical_signals.parquet",
+  "trained_at": "2026-12-16T10:26:19Z",
+  "elapsed_seconds": 0.93,
+  "train_samples": 1230,
+  "oos_samples": 1350,
+  "confidence_threshold": 0.56,
+  "zero_leakage_note": "Strictly Purged Split: all training labels closed strictly BEFORE oos_start_ts; 3-model ensemble + Stage-1 Type-to-Strategy matrix never peeked at 90d OOS.",
+  "trade_type_matrix": [
+    {
+      "trade_type": "TYPE_A_STRONG_TREND_UP",
+      "label": "A类 · 单边多头趋势盘",
+      "desc": "72h 多头趋势明确、路径效率高且市场广度偏多，顺势/强势动量占优。",
+      "color": "#00c896",
+      "is_samples": 72,
+      "oos_samples": 40,
+      "share_pct": 4.3,
+      "selected_strategy": "STRAT_TREND_FOLLOW",
+      "is_selected_avg_bps": 178.19,
+      "oos_selected_avg_bps": 116.66,
+      "oos_selected_wr_pct": 52.5,
+      "candidate_is_bps": {
+        "STRAT_XS_LOWVOL_MOM": -40.15,
+        "STRAT_XS_REVERSAL": -47.88,
+        "STRAT_TREND_FOLLOW": 178.19,
+        "STRAT_BASIS_CROWD_FADE": -94.56,
+        "CASH_DEFENSE": 0.0
+      }
+    },
+    {
+      "trade_type": "TYPE_B_STRONG_TREND_DOWN",
+      "label": "B类 · 单边空头/恐慌下跌盘",
+      "desc": "72h 空头趋势主导、波动放大，高波山寨币易加速补跌，低波对冲/空头占优。",
+      "color": "#ff4d6a",
+      "is_samples": 14,
+      "oos_samples": 23,
+      "share_pct": 1.4,
+      "selected_strategy": "STRAT_XS_REVERSAL",
+      "is_selected_avg_bps": 62.07,
+      "oos_selected_avg_bps": -22.76,
+      "oos_selected_wr_pct": 43.5,
+      "candidate_is_bps": {
+        "STRAT_XS_LOWVOL_MOM": 55.08,
+        "STRAT_XS_REVERSAL": 62.07,
+        "STRAT_TREND_FOLLOW": 24.87,
+        "STRAT_BASIS_CROWD_FADE": -99.0,
+        "CASH_DEFENSE": 0.0
+      }
+    },
+    {
+      "trade_type": "TYPE_C_HIGH_VOL_SHOCK",
+      "label": "C类 · 高波消息/异动冲击盘",
+      "desc": "宏观事件窗口、15币同步异动或短周期波动率骤升（vol_exp >= 1.45），假突破多发。",
+      "color": "#f59e0b",
+      "is_samples": 139,
+      "oos_samples": 422,
+      "share_pct": 22.2,
+      "selected_strategy": "STRAT_BASIS_CROWD_FADE",
+      "is_selected_avg_bps": 37.7,
+      "oos_selected_avg_bps": 4.15,
+      "oos_selected_wr_pct": 49.8,
+      "candidate_is_bps": {
+        "STRAT_XS_LOWVOL_MOM": -0.76,
+        "STRAT_XS_REVERSAL": -8.05,
+        "STRAT_TREND_FOLLOW": 7.65,
+        "STRAT_BASIS_CROWD_FADE": 37.7,
+        "CASH_DEFENSE": 0.0
+      }
+    },
+    {
+      "trade_type": "TYPE_D_CROWDED_BASIS",
+      "label": "D类 · 资金费率/基差拥挤盘",
+      "desc": "永续溢价或资金费率处于 7~14 日极端分位（|Z| >= 1.5），存在反向拥挤套利与 Carry 机会。",
+      "color": "#a78bfa",
+      "is_samples": 184,
+      "oos_samples": 132,
+      "share_pct": 12.2,
+      "selected_strategy": "STRAT_TREND_FOLLOW",
+      "is_selected_avg_bps": 38.31,
+      "oos_selected_avg_bps": -4.51,
+      "oos_selected_wr_pct": 51.8,
+      "candidate_is_bps": {
+        "STRAT_XS_LOWVOL_MOM": -3.94,
+        "STRAT_XS_REVERSAL": -4.93,
+        "STRAT_TREND_FOLLOW": 38.31,
+        "STRAT_BASIS_CROWD_FADE": -47.23,
+        "CASH_DEFENSE": 0.0
+      }
+    },
+    {
+      "trade_type": "TYPE_E_LOW_VOL_CHOP",
+      "label": "E类 · 低波横盘震荡洗盘",
+      "desc": "趋势效率偏低、无明显宏观冲击，单边追涨杀跌极易磨损手续费，宜截面低波或空仓观望。",
+      "color": "#38bdf8",
+      "is_samples": 821,
+      "oos_samples": 733,
+      "share_pct": 59.9,
+      "selected_strategy": "STRAT_TREND_FOLLOW",
+      "is_selected_avg_bps": 18.83,
+      "oos_selected_avg_bps": 12.91,
+      "oos_selected_wr_pct": 45.9,
+      "candidate_is_bps": {
+        "STRAT_XS_LOWVOL_MOM": -0.77,
+        "STRAT_XS_REVERSAL": -10.43,
+        "STRAT_TREND_FOLLOW": 18.83,
+        "STRAT_BASIS_CROWD_FADE": -37.32,
+        "CASH_DEFENSE": 0.0
+      }
+    }
+  ],
+  "selected_strategy_by_type": {
+    "TYPE_A_STRONG_TREND_UP": "STRAT_TREND_FOLLOW",
+    "TYPE_B_STRONG_TREND_DOWN": "STRAT_XS_REVERSAL",
+    "TYPE_C_HIGH_VOL_SHOCK": "STRAT_BASIS_CROWD_FADE",
+    "TYPE_D_CROWDED_BASIS": "STRAT_TREND_FOLLOW",
+    "TYPE_E_LOW_VOL_CHOP": "STRAT_TREND_FOLLOW"
+  },
+  "feature_importances": [
+    {
+      "feature": "rel_rv_72h_bps",
+      "importance": 8.43
+    },
+    {
+      "feature": "rv_72h_bps",
+      "importance": 6.96
+    },
+    {
+      "feature": "rv_24h_bps",
+      "importance": 5.94
+    },
+    {
+      "feature": "ret_7d_bps",
+      "importance": 5.16
+    },
+    {
+      "feature": "imb_24h",
+      "importance": 4.74
+    },
+    {
+      "feature": "rel_vol_adj_mom_72h",
+      "importance": 4.55
+    },
+    {
+      "feature": "ret_4h_vn",
+      "importance": 3.96
+    },
+    {
+      "feature": "vol_exp_1h_24h",
+      "importance": 3.93
+    },
+    {
+      "feature": "qv_z_24h",
+      "importance": 3.93
+    },
+    {
+      "feature": "vol_adj_mom_72h",
+      "importance": 3.88
+    },
+    {
+      "feature": "rel_ret_24h_bps",
+      "importance": 3.78
+    },
+    {
+      "feature": "ret_1h_vn",
+      "importance": 3.67
+    },
+    {
+      "feature": "imb_4h",
+      "importance": 3.67
+    },
+    {
+      "feature": "cvd_div_24h",
+      "importance": 3.6
+    }
+  ],
+  "portfolio_48h_is": {
+    "trade_count": 42,
+    "win_rate": 0.9048,
+    "avg_net_bps": 147.939,
+    "total_net_bps": 6213.42,
+    "profit_factor": 28.918,
+    "sharpe": 9.213,
+    "max_dd_pct": 0.296,
+    "return_pct": 12.427,
+    "total_pnl_usd": 1242.68,
+    "ci95_low": 116.669,
+    "ci95_high": 176.203
+  },
+  "portfolio_48h_oos": {
+    "trade_count": 44,
+    "win_rate": 0.5455,
+    "avg_net_bps": 10.84,
+    "total_net_bps": 476.97,
+    "profit_factor": 1.199,
+    "sharpe": 0.475,
+    "max_dd_pct": 1.603,
+    "return_pct": 0.954,
+    "total_pnl_usd": 95.39,
+    "ci95_low": -35.801,
+    "ci95_high": 54.645
+  },
+  "discrete_signals_oos": {
+    "trade_count": 303,
+    "win_rate": 0.4983,
+    "avg_net_bps": 25.278,
+    "total_net_bps": 7659.13,
+    "profit_factor": 1.182,
+    "sharpe": 1.004,
+    "max_dd_pct": 9.728,
+    "return_pct": 15.318,
+    "total_pnl_usd": 1531.83,
+    "ci95_low": -26.683,
+    "ci95_high": 70.368
+  },
+  "oos_equity_curve": [
+    {
+      "date_utc": "2026-09-18",
+      "equity_usd": 10056.38,
+      "drawdown_pct": 0.0,
+      "net_bps": 281.89
+    },
+    {
+      "date_utc": "2026-09-20",
+      "equity_usd": 9974.98,
+      "drawdown_pct": 0.81,
+      "net_bps": -406.99
+    },
+    {
+      "date_utc": "2026-09-22",
+      "equity_usd": 9937.26,
+      "drawdown_pct": 1.18,
+      "net_bps": -188.62
+    },
+    {
+      "date_utc": "2026-09-24",
+      "equity_usd": 9941.71,
+      "drawdown_pct": 1.14,
+      "net_bps": 22.27
+    },
+    {
+      "date_utc": "2026-09-26",
+      "equity_usd": 9951.89,
+      "drawdown_pct": 1.04,
+      "net_bps": 50.87
+    },
+    {
+      "date_utc": "2026-09-28",
+      "equity_usd": 9946.7,
+      "drawdown_pct": 1.09,
+      "net_bps": -25.93
+    },
+    {
+      "date_utc": "2026-09-30",
+      "equity_usd": 9956.99,
+      "drawdown_pct": 0.99,
+      "net_bps": 51.44
+    },
+    {
+      "date_utc": "2026-10-02",
+      "equity_usd": 9977.29,
+      "drawdown_pct": 0.79,
+      "net_bps": 101.48
+    },
+    {
+      "date_utc": "2026-10-04",
+      "equity_usd": 9991.65,
+      "drawdown_pct": 0.64,
+      "net_bps": 71.81
+    },
+    {
+      "date_utc": "2026-10-06",
+      "equity_usd": 9959.29,
+      "drawdown_pct": 0.97,
+      "net_bps": -161.77
+    },
+    {
+      "date_utc": "2026-10-08",
+      "equity_usd": 9991.1,
+      "drawdown_pct": 0.65,
+      "net_bps": 159.06
+    },
+    {
+      "date_utc": "2026-10-10",
+      "equity_usd": 9937.09,
+      "drawdown_pct": 1.19,
+      "net_bps": -270.08
+    },
+    {
+      "date_utc": "2026-10-12",
+      "equity_usd": 9895.18,
+      "drawdown_pct": 1.6,
+      "net_bps": -209.54
+    },
+    {
+      "date_utc": "2026-10-14",
+      "equity_usd": 9933.6,
+      "drawdown_pct": 1.22,
+      "net_bps": 192.11
+    },
+    {
+      "date_utc": "2026-10-16",
+      "equity_usd": 9939.4,
+      "drawdown_pct": 1.16,
+      "net_bps": 28.99
+    },
+    {
+      "date_utc": "2026-10-18",
+      "equity_usd": 9973.83,
+      "drawdown_pct": 0.82,
+      "net_bps": 172.15
+    },
+    {
+      "date_utc": "2026-10-20",
+      "equity_usd": 9983.96,
+      "drawdown_pct": 0.72,
+      "net_bps": 50.64
+    },
+    {
+      "date_utc": "2026-10-22",
+      "equity_usd": 9959.56,
+      "drawdown_pct": 0.96,
+      "net_bps": -121.98
+    },
+    {
+      "date_utc": "2026-10-24",
+      "equity_usd": 10008.39,
+      "drawdown_pct": 0.48,
+      "net_bps": 244.15
+    },
+    {
+      "date_utc": "2026-10-26",
+      "equity_usd": 9993.22,
+      "drawdown_pct": 0.63,
+      "net_bps": -75.86
+    },
+    {
+      "date_utc": "2026-10-28",
+      "equity_usd": 9992.51,
+      "drawdown_pct": 0.64,
+      "net_bps": -3.52
+    },
+    {
+      "date_utc": "2026-10-30",
+      "equity_usd": 10047.24,
+      "drawdown_pct": 0.09,
+      "net_bps": 273.64
+    },
+    {
+      "date_utc": "2026-11-01",
+      "equity_usd": 10047.97,
+      "drawdown_pct": 0.08,
+      "net_bps": 3.66
+    },
+    {
+      "date_utc": "2026-11-03",
+      "equity_usd": 10060.28,
+      "drawdown_pct": 0.0,
+      "net_bps": 61.54
+    },
+    {
+      "date_utc": "2026-11-05",
+      "equity_usd": 10070.9,
+      "drawdown_pct": 0.0,
+      "net_bps": 53.09
+    },
+    {
+      "date_utc": "2026-11-07",
+      "equity_usd": 10112.94,
+      "drawdown_pct": 0.0,
+      "net_bps": 210.22
+    },
+    {
+      "date_utc": "2026-11-09",
+      "equity_usd": 10163.61,
+      "drawdown_pct": 0.0,
+      "net_bps": 253.34
+    },
+    {
+      "date_utc": "2026-11-11",
+      "equity_usd": 10196.43,
+      "drawdown_pct": 0.0,
+      "net_bps": 164.11
+    },
+    {
+      "date_utc": "2026-11-13",
+      "equity_usd": 10192.98,
+      "drawdown_pct": 0.03,
+      "net_bps": -17.27
+    },
+    {
+      "date_utc": "2026-11-15",
+      "equity_usd": 10184.22,
+      "drawdown_pct": 0.12,
+      "net_bps": -43.81
+    },
+    {
+      "date_utc": "2026-11-17",
+      "equity_usd": 10167.29,
+      "drawdown_pct": 0.29,
+      "net_bps": -84.61
+    },
+    {
+      "date_utc": "2026-11-19",
+      "equity_usd": 10194.46,
+      "drawdown_pct": 0.02,
+      "net_bps": 135.84
+    },
+    {
+      "date_utc": "2026-11-21",
+      "equity_usd": 10160.07,
+      "drawdown_pct": 0.36,
+      "net_bps": -171.95
+    },
+    {
+      "date_utc": "2026-11-23",
+      "equity_usd": 10143.57,
+      "drawdown_pct": 0.52,
+      "net_bps": -82.54
+    },
+    {
+      "date_utc": "2026-11-25",
+      "equity_usd": 10158.82,
+      "drawdown_pct": 0.37,
+      "net_bps": 76.25
+    },
+    {
+      "date_utc": "2026-11-27",
+      "equity_usd": 10150.43,
+      "drawdown_pct": 0.45,
+      "net_bps": -41.93
+    },
+    {
+      "date_utc": "2026-11-29",
+      "equity_usd": 10166.41,
+      "drawdown_pct": 0.29,
+      "net_bps": 79.88
+    },
+    {
+      "date_utc": "2026-12-01",
+      "equity_usd": 10144.69,
+      "drawdown_pct": 0.51,
+      "net_bps": -108.59
+    },
+    {
+      "date_utc": "2026-12-03",
+      "equity_usd": 10161.34,
+      "drawdown_pct": 0.34,
+      "net_bps": 83.26
+    },
+    {
+      "date_utc": "2026-12-05",
+      "equity_usd": 10170.64,
+      "drawdown_pct": 0.25,
+      "net_bps": 46.5
+    },
+    {
+      "date_utc": "2026-12-07",
+      "equity_usd": 10130.63,
+      "drawdown_pct": 0.65,
+      "net_bps": -200.08
+    },
+    {
+      "date_utc": "2026-12-09",
+      "equity_usd": 10127.14,
+      "drawdown_pct": 0.68,
+      "net_bps": -17.42
+    },
+    {
+      "date_utc": "2026-12-11",
+      "equity_usd": 10109.35,
+      "drawdown_pct": 0.85,
+      "net_bps": -88.95
+    },
+    {
+      "date_utc": "2026-12-13",
+      "equity_usd": 10095.39,
+      "drawdown_pct": 0.99,
+      "net_bps": -69.79
+    }
+  ]
+}

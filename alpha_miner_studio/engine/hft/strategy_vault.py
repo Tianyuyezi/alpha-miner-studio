@@ -269,7 +269,7 @@ def archive_ml_champion_to_vault(
                 "edge_threshold_bps": edge_bp,
                 "hold_min": 120,
             },
-            "artifact_path": str(dest_art),
+            "artifact_path": f"storage/models/hft_evolver/vault_artifacts/{vid}.joblib",
             "oos_metrics": {
                 "oos_days": 61.5,
                 "trades": int(eo.get("trades", 0)),

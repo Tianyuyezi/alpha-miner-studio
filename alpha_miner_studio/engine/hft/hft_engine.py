@@ -14,7 +14,9 @@ from numba import njit
 from engine.registry.store import STUDIO_ROOT
 from engine.strategies.swing_engines import _build_hysteresis_invvol_weights, compute_metrics
 
-HFT_1M_PANEL_PATH = STUDIO_ROOT.parent / "alpha_miner" / "data" / "features" / "v3_panel_2026-09-15_to_2026-12-13.parquet"
+_STUDIO_1M_MASTER = STUDIO_ROOT / "storage" / "parquet" / "hft_1m_live_master.parquet"
+_LEGACY_1M_PANEL = STUDIO_ROOT.parent / "alpha_miner" / "data" / "features" / "v3_panel_2026-09-15_to_2026-12-13.parquet"
+HFT_1M_PANEL_PATH = _STUDIO_1M_MASTER if _STUDIO_1M_MASTER.exists() else _LEGACY_1M_PANEL
 HFT_15M_PANEL_PATH = STUDIO_ROOT / "storage" / "parquet" / "studio_master_panel_15m.parquet"
 HFT_CACHE_PATH = STUDIO_ROOT / "storage" / "models" / "hft_research_summary.json"
 

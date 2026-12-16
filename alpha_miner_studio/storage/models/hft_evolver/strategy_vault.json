@@ -1,0 +1,164 @@
+{
+  "active_vault_id": "VAULT_HFT_5M_WICK_ABSORB",
+  "strategies": [
+    {
+      "vault_id": "VAULT_ML_CHAMP_V1_09_HIGH_EDGE_SNIPER_20261216_1426",
+      "fingerprint": "CHAMP_V1_09_HIGH_EDGE_SNIPER_1.0bp_15.6edge_836_4.47",
+      "created_at_utc": "2026-12-16 14:26:11 UTC",
+      "strategy_name": "2小时高安全垫进化冠军 · CHAMP_V1_09_HIGH_EDGE_SNIPER",
+      "strategy_type": "2小时黑盒自进化",
+      "engine_kind": "ML_CHAMPION_JOBLIB",
+      "holding_label": "≤120分钟",
+      "fee_tier_best": "抹茶 1.0bp Taker / 0.0bp Maker",
+      "source_round": "61天 · 抹茶1.0bp费率优化 10方向盲测 (2026-10-16 -> 2026-12-16)",
+      "desc": "由 10 方向并发自进化竞技场晋级保留（源方向 DIR_09_HIGH_EDGE_SNIPER），3种子Bagging毛收益目标 + 宏观防插针门控，永久归档留存不被后续重训删除。",
+      "params": {
+        "active_champion": "CHAMP_V1_09_HIGH_EDGE_SNIPER",
+        "source_direction": "DIR_09_HIGH_EDGE_SNIPER",
+        "fee_oneway_bps": 1.0,
+        "edge_threshold_bps": 15.6,
+        "hold_min": 120
+      },
+      "artifact_path": "storage/models/hft_evolver/vault_artifacts/VAULT_ML_CHAMP_V1_09_HIGH_EDGE_SNIPER_20261216_1426.joblib",
+      "oos_metrics": {
+        "oos_days": 61.5,
+        "trades": 836,
+        "trades_per_day": 13.6,
+        "win_rate_pct": 44.5,
+        "payoff_ratio": 1.4,
+        "avg_gross_bps": 7.07,
+        "net_maker_0bp": 6.47,
+        "sharpe_maker_0bp": 2.8,
+        "ann_maker_0bp_pct": 64.2,
+        "net_taker_1bp": 4.47,
+        "sharpe_taker_1bp": 1.97,
+        "ann_taker_1bp_pct": 44.4,
+        "profit_factor_1bp": 1.12,
+        "max_dd_pct": 5.9,
+        "monthly_gross_bps": {}
+      }
+    },
+    {
+      "vault_id": "VAULT_HFT_5M_WICK_ABSORB",
+      "created_at_utc": "2026-12-16 14:26:10 UTC",
+      "strategy_name": "5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "strategy_type": "5分钟微结构规则",
+      "engine_kind": "RULE_5M_WICK_ABSORB",
+      "holding_label": "5分钟",
+      "fee_tier_best": "抹茶 0.0bp Maker (主力)",
+      "source_round": "1.17亿笔逐笔逆向分析 + 91.5天扩样验证",
+      "desc": "零ML物理微结构策略：rv60>=35bp & er60<0.40 震荡态下，捕捉5m急跌/急拉(>=25bp, |z|>=2.2)伴随长上下影线(>=5bp)吸收反转，严格持有5m平仓，4个自然月全正。",
+      "params": {
+        "hold_min": 5,
+        "min_r5_bps": 25.0,
+        "min_z": 2.2,
+        "min_wick_bps": 5.0,
+        "min_rv60_bps": 35.0,
+        "max_er60": 0.4,
+        "catastrophe_sl_mult": 4.0
+      },
+      "artifact_path": "",
+      "oos_metrics": {
+        "oos_days": 62.6,
+        "trades": 1065,
+        "trades_per_day": 17.0,
+        "win_rate_pct": 59.8,
+        "payoff_ratio": 0.87,
+        "avg_gross_bps": 3.33,
+        "net_maker_0bp": 3.13,
+        "sharpe_maker_0bp": 6.39,
+        "ann_maker_0bp_pct": 38.9,
+        "net_taker_1bp": 0.73,
+        "sharpe_taker_1bp": 1.49,
+        "ann_taker_1bp_pct": 9.1,
+        "profit_factor_1bp": 1.06,
+        "max_dd_pct": 1.42,
+        "monthly_gross_bps": {
+          "2026-10": 4.79,
+          "2026-11": 2.61,
+          "2026-12": 3.67
+        }
+      }
+    },
+    {
+      "vault_id": "VAULT_HFT_5M_XS_SNAPBACK",
+      "created_at_utc": "2026-12-16 14:26:10 UTC",
+      "strategy_name": "5分钟跨币相对超涨超跌回归 (HFT_5M_XS_SNAPBACK)",
+      "strategy_type": "5分钟跨币套利",
+      "engine_kind": "RULE_5M_XS_SNAPBACK",
+      "holding_label": "5分钟",
+      "fee_tier_best": "抹茶 0.0bp Maker / 1.0bp Taker",
+      "source_round": "1.17亿笔逐笔逆向分析 + 91.5天扩样验证",
+      "desc": "4币种(BTC/ETH/SOL/BNB)5分钟相对大盘超涨超跌 |rel5_z|>=2.2 时反向回归，极低回撤、高胜率补充 Alpha。",
+      "params": {
+        "hold_min": 5,
+        "min_rel_z": 2.2,
+        "catastrophe_sl_mult": 4.0
+      },
+      "artifact_path": "",
+      "oos_metrics": {
+        "oos_days": 62.6,
+        "trades": 173,
+        "trades_per_day": 2.8,
+        "win_rate_pct": 59.0,
+        "payoff_ratio": 1.95,
+        "avg_gross_bps": 3.89,
+        "net_maker_0bp": 3.69,
+        "sharpe_maker_0bp": 7.63,
+        "ann_maker_0bp_pct": 7.4,
+        "net_taker_1bp": 1.29,
+        "sharpe_taker_1bp": 2.67,
+        "ann_taker_1bp_pct": 2.6,
+        "profit_factor_1bp": 1.4,
+        "max_dd_pct": 0.29,
+        "monthly_gross_bps": {
+          "2026-10": 4.32,
+          "2026-11": 2.96,
+          "2026-12": 13.79
+        }
+      }
+    },
+    {
+      "vault_id": "VAULT_HFT_10M_HIGH_VOL",
+      "created_at_utc": "2026-12-16 14:26:10 UTC",
+      "strategy_name": "10分钟高波插针吸收反转 (HFT_10M_HIGH_VOL)",
+      "strategy_type": "10分钟微结构规则",
+      "engine_kind": "RULE_10M_HIGH_VOL",
+      "holding_label": "10分钟",
+      "fee_tier_best": "抹茶 1.0bp Taker / 0.0bp Maker",
+      "source_round": "1.17亿笔逐笔逆向分析 + 91.5天扩样验证",
+      "desc": "高波动行情(rv60>=45bp)下捕捉5m急扫单+影线吸收后的10分钟深幅修复，单笔毛收益高，1bp Taker仍具厚安全垫。",
+      "params": {
+        "hold_min": 10,
+        "min_r5_bps": 25.0,
+        "min_z": 2.2,
+        "min_wick_bps": 5.0,
+        "min_rv60_bps": 45.0,
+        "max_er60": 1.0,
+        "catastrophe_sl_mult": 4.0
+      },
+      "artifact_path": "",
+      "oos_metrics": {
+        "oos_days": 62.6,
+        "trades": 1009,
+        "trades_per_day": 16.1,
+        "win_rate_pct": 61.1,
+        "payoff_ratio": 0.89,
+        "avg_gross_bps": 6.39,
+        "net_maker_0bp": 6.19,
+        "sharpe_maker_0bp": 7.34,
+        "ann_maker_0bp_pct": 72.9,
+        "net_taker_1bp": 3.79,
+        "sharpe_taker_1bp": 4.49,
+        "ann_taker_1bp_pct": 44.6,
+        "profit_factor_1bp": 1.23,
+        "max_dd_pct": 2.17,
+        "monthly_gross_bps": {
+          "2026-10": 2.4,
+          "2026-11": 2.78,
+          "2026-12": 11.43
+        }
+      }
+    }
+  ]
+}

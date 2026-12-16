@@ -1,0 +1,14 @@
+{
+  "initial_capital_usd": 10000.0,
+  "cash_pnl_usd": 0.0,
+  "notional_per_trade": 2000.0,
+  "fee_oneway_bps": 1.0,
+  "slip_oneway_bps": 0.3,
+  "open_positions": [],
+  "closed_trades": [],
+  "audit_log": [],
+  "cooldown_until_ms": {},
+  "last_tick_utc": "",
+  "tick_count": 0,
+  "started_utc": "2026-12-16T14:47:53Z"
+}

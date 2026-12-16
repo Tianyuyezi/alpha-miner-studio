@@ -77,35 +77,39 @@ Alpha Miner 是一个严格遵循科学实验与**零未来数据泄漏（Zero F
 
 ---
 
-## 快速开始
+## 快速开始（Clone 即用 · 已内置历史行情与预训练模型）
 
-### 1. 环境准备（Python 3.11+ & Node.js 18+）
+> 本仓库已直接配备开箱即用的压缩历史行情与预训练模型（全部文件均 `< 45 MB`，无需 Git LFS）：
+> - `alpha_miner_studio/storage/parquet/studio_master_panel_15m.parquet`（180 天 × 15 币种 15m 多因子面板，259,215 行）
+> - `alpha_miner_studio/storage/parquet/studio_candles_1h.parquet`（180 天 × 15 币种 1h K 线）
+> - `alpha_miner_studio/storage/parquet/hft_1m_live_master.parquet`（91.5 天 × 4 主流币 1m 高频行情，533,215 行）
+> - `alpha_miner_studio/storage/studio.db` + `storage/models/`（历史实验台账、三层消息面事件、预训练黑盒模型、永久盈利策略库）
+> - `alpha_miner_studio/frontend/dist/`（已预编译前端静态包，无需手动 `npm build` 即可直接访问）
+
+### 1. 安装 Python 依赖（Python 3.11+）
 
 ```bash
-# 创建 Python 虚拟环境并安装依赖
-cd alpha_miner
+git clone https://github.com/Tianyuyezi/alpha-miner-studio.git
+cd alpha-miner-studio
+
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -e .
+pip install -e ./alpha_miner
 pip install fastapi uvicorn joblib requests
-
-# 编译 Alpha Miner Studio 前端
-cd ../alpha_miner_studio/frontend
-npm install
-npm run build
 ```
 
-### 2. 启动 Alpha Miner Studio（含实盘 1 分钟实时行情监控）
+### 2. 直接启动 Alpha Miner Studio（开箱即用，含实盘 1 分钟实时行情监控）
 
 ```bash
-cd alpha_miner_studio
-../alpha_miner/.venv/bin/uvicorn backend.app:app --app-dir . --host 127.0.0.1 --port 8010
+uvicorn backend.app:app --app-dir alpha_miner_studio --host 127.0.0.1 --port 8010
 ```
 
-浏览器访问 `http://127.0.0.1:8010` 即可使用：
-- **每日买卖与黑盒选型**：查看当日操作建议、历史买卖 K 线标注与 5 类盘面黑盒选型矩阵
-- **高频低费率研究**：实时接入币安 1 分钟 K 线与冠军买卖监控台 + 10 方向并发自进化竞技场
-- **实时模拟盘与风控**：L2 盘口深度模拟、8h 资金费率结算、回撤熔断与衰减审计
+浏览器访问 `http://127.0.0.1:8010` 即可立即查看全部历史行情、策略回测、永久盈利策略库与实时实盘监控台！
+
+> 如需二次开发前端（Node.js 18+）：
+> ```bash
+> cd alpha_miner_studio/frontend && npm install && npm run build
+> ```
 
 ### 3. 运行自动化测试
 

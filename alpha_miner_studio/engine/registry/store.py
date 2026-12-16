@@ -342,6 +342,25 @@ class StudioRegistry:
                 ),
             )
 
+    @staticmethod
+    def _resolve_portable_path(raw: str) -> str:
+        if not raw:
+            return ""
+        p = Path(raw)
+        if p.exists():
+            return str(p)
+        if not p.is_absolute():
+            cand = STUDIO_ROOT / p
+            if cand.exists():
+                return str(cand)
+        # Fallback by relative tail after "storage/" so repo works on any cloned machine!
+        if "storage/" in raw:
+            tail = raw.split("storage/", 1)[1]
+            cand = STUDIO_ROOT / "storage" / tail
+            if cand.exists():
+                return str(cand)
+        return raw
+
     def get_latest_experiment(self) -> dict[str, Any] | None:
         with self._conn() as con:
             row = con.execute("SELECT * FROM experiments ORDER BY created_at DESC LIMIT 1").fetchone()
@@ -352,6 +371,9 @@ class StudioRegistry:
             d["contamination_detail"] = json.loads(d["contamination_detail_json"] or "{}")
             d["summary"] = json.loads(d["summary_json"] or "{}")
             d["contamination_passed"] = bool(d["contamination_passed"])
+            d["panel_parquet"] = self._resolve_portable_path(d.get("panel_parquet", ""))
+            d["hourly_parquet"] = self._resolve_portable_path(d.get("hourly_parquet", ""))
+            d["report_path"] = self._resolve_portable_path(d.get("report_path", ""))
             return d
 
     def list_experiments(self) -> list[dict[str, Any]]:
