@@ -351,16 +351,24 @@ def test_studio_15_hft_10dir_arena_and_live_1m_monitor():
     assert r_st.status_code == 200
     sm = r_st.json()["summary"]
     assert sm["directions_count"] == 10
-    assert sm["total_features_count"] == 30
+    assert sm["total_features_count"] == 29
     assert len(sm["directions_60d_ranking"]) == 10
 
     r_lv = client.get("/api/hft/evolver/live?symbol=BTCUSDT")
     assert r_lv.status_code == 200
     lv = r_lv.json()
     assert lv["selected_symbol"] == "BTCUSDT"
-    assert lv["feed_source"] in ("MEXC_BINANCE_1M_LIVE", "BINANCE_1M_LIVE", "LOCAL_1M_PARQUET_FALLBACK")
+    assert lv["feed_source"] in (
+        "MEXC_BINANCE_1M_LIVE",
+        "BINANCE_1M_LIVE",
+        "LIVE_BUFFER_DEGRADED",
+        "LOCAL_RING_CACHE_OFFLINE",
+        "LOCAL_1M_PARQUET_FALLBACK",
+    )
     assert len(lv["coin_signals"]) == 4
     assert len(lv["candles"]) >= 300
+    assert len(lv["enabled_strategies"]) >= 1
+    assert isinstance(lv["parallel_signals"], list) and len(lv["parallel_signals"]) >= 1
     # Strict separation: live_paper_markers ONLY holds real forward trades (0 right after reset), separate from replay_markers
     assert isinstance(lv["live_paper_markers"], list)
     assert isinstance(lv["replay_markers"], list)
@@ -407,3 +415,79 @@ def test_studio_16_hft_strategy_vault_persistence_and_5m_selection():
     assert lv["coin_signals"][0]["strategy_id"] == "VAULT_HFT_5M_WICK_ABSORB"
     assert lv["coin_signals"][0]["max_hold_min"] == 5
     assert lv["vault"]["total_saved"] == v["total_saved"]
+
+    # Toggle a second strategy ON & OFF via multi-strategy parallel API
+    r_on = client.post("/api/hft/vault/toggle/VAULT_HFT_10M_HIGH_VOL?enabled=true&symbol=BTCUSDT")
+    assert r_on.status_code == 200
+    assert "VAULT_HFT_10M_HIGH_VOL" in r_on.json()["vault"]["enabled_vault_ids"]
+    r_off = client.post("/api/hft/vault/toggle/VAULT_HFT_10M_HIGH_VOL?enabled=false&symbol=BTCUSDT")
+    assert r_off.status_code == 200
+    assert "VAULT_HFT_10M_HIGH_VOL" not in r_off.json()["vault"]["enabled_vault_ids"]
+
+
+def test_studio_17_training_serving_feature_parity():
+    """Verify ZERO Training-Serving Skew: identical raw 1m inputs produce <1e-6 feature diff and <1e-5 model pred diff."""
+    import joblib
+    from engine.hft.auto_evolver import EVOLVER_CHAMPION_PATH
+    from engine.hft.feature_core import (
+        BASE_19_BINANCE_FEATURES,
+        HFT_SYMBOLS,
+        build_feature_matrix_from_base,
+        compute_1m_features_single_source,
+    )
+    from engine.hft.live_data_sync import _build_incremental_feature_rows
+
+    rng = np.random.default_rng(2026)
+    n = 1800
+    base_ts = 1_797_000_000_000
+    ts = base_ts + np.arange(n, dtype=np.int64) * 60_000
+
+    sym_raw = {}
+    for idx_s, sym in enumerate(HFT_SYMBOLS):
+        rets = rng.normal(0.0, 0.0012, size=n)
+        close = (1000.0 * (idx_s + 1)) * np.exp(np.cumsum(rets))
+        op = np.roll(close, 1)
+        op[0] = close[0]
+        hi = np.maximum(op, close) * (1.0 + np.abs(rng.normal(0.0, 0.0005, size=n)))
+        lo = np.minimum(op, close) * (1.0 - np.abs(rng.normal(0.0, 0.0005, size=n)))
+        qv = rng.uniform(5e5, 5e6, size=n)
+        tbq = qv * rng.uniform(0.3, 0.7, size=n)
+        prem = rng.normal(0.5, 2.0, size=n)
+        sym_raw[sym] = {
+            "ts": ts,
+            "open": op,
+            "high": hi,
+            "low": lo,
+            "close": close,
+            "quote_vol": qv,
+            "taker_buy_quote_vol": tbq,
+            "prem_bps": prem,
+        }
+
+    # Path A (Training / Parquet Lake): _build_incremental_feature_rows -> build_feature_matrix_from_base
+    lake_df = _build_incremental_feature_rows(sym_raw, min_keep_ts=base_ts - 1)
+    assert lake_df is not None and lake_df.height == n * len(HFT_SYMBOLS)
+
+    # Path B (Live Serving): compute_1m_features_single_source
+    live_out = compute_1m_features_single_source(sym_raw, symbols=HFT_SYMBOLS)
+
+    art = joblib.load(EVOLVER_CHAMPION_PATH)
+    assert art.get("feature_schema_version") == "BINANCE_29_V2"
+    ml, ms = art["champion_models"]
+    cols = art["incumbent_cols"]
+
+    for sym in HFT_SYMBOLS:
+        sdf = lake_df.filter(pl.col("symbol") == sym).sort("timestamp")
+        bm_train = {f: sdf[f].to_numpy().astype(np.float64) for f in BASE_19_BINANCE_FEATURES}
+        X_train = build_feature_matrix_from_base(bm_train)
+        X_live = live_out[sym]["X"]
+
+        max_feat_diff = float(np.max(np.abs(X_train - X_live)))
+        assert max_feat_diff < 1e-6, f"Feature skew detected on {sym}: max diff={max_feat_diff}"
+
+        pl_tr = ml.predict(X_train[-200:, :][:, cols])
+        pl_lv = ml.predict(X_live[-200:, :][:, cols])
+        ps_tr = ms.predict(X_train[-200:, :][:, cols])
+        ps_lv = ms.predict(X_live[-200:, :][:, cols])
+        assert float(np.max(np.abs(pl_tr - pl_lv))) < 1e-5
+        assert float(np.max(np.abs(ps_tr - ps_lv))) < 1e-5

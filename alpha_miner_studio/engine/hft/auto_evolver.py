@@ -17,6 +17,14 @@ from sklearn.linear_model import Ridge
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
+from engine.hft.feature_core import (
+    ALL_29_FEATURES,
+    BASE_19_BINANCE_FEATURES,
+    CORE_17_BINANCE_FEATURES,
+    ENGINEERED_10_FEATURES,
+    FEAT_IDX_29,
+    build_feature_matrix_from_base,
+)
 from engine.hft.hft_engine import (
     BANNED_LEAKY_COLS,
     HFT_15M_PANEL_PATH,
@@ -34,57 +42,22 @@ EVOLVER_DIR = STUDIO_ROOT / "storage" / "models" / "hft_evolver"
 EVOLVER_SUMMARY_PATH = EVOLVER_DIR / "hft_evolver_summary.json"
 EVOLVER_CHAMPION_PATH = EVOLVER_DIR / "champion_latest.joblib"
 
-# 18 stationary strictly causal 1m core features (ZERO banned metrics columns, ZERO non-stationary range overfitting!)
-CORE_18_FEATURES = [
-    "ret_5m_bps",
-    "ret_15m_vol_norm",
-    "ret_60m_vol_norm",
-    "ret_4h_vol_norm",
-    "rv_15m_bps",
-    "rv_60m_bps",
-    "vol_exp_15m_24h",
-    "rv_rank_7d",
-    "er_15m",
-    "er_60m",
-    "imbalance_5m",
-    "imbalance_15m",
-    "cvd_div_15m",
-    "cvd_div_60m",
-    "perp_premium_z_24h",
-    "cb_prem_z_24h",
-    "mkt_avg_ret_60m_bps",
-    "rel_ret_60m_bps",
-]
-
-BASE_1M_FEATURES = CORE_18_FEATURES + [
-    "dist_hi_24h_norm",
-    "dist_lo_24h_norm",
-]
-
-ENGINEERED_FEATURES = [
-    "mom_accel_15m_60m",
-    "orderflow_pressure",
-    "cvd_absorption_60m",
-    "basis_cb_spread",
-    "squeeze_breakout_score",
-    "rel_strength_div",
-    "dist_range_bias",
-    "vol_regime_ratio",
-    "flow_persistence_5m_15m",
-    "prem_mom_interact",
-]
-
-ALL_30_FEATURES = BASE_1M_FEATURES + ENGINEERED_FEATURES
-FEAT_IDX = {f: i for i, f in enumerate(ALL_30_FEATURES)}
+# 17 pure Binance-native stationary causal 1m core features (ZERO Coinbase dependency -> 100% Training-Serving Parity!)
+CORE_17_FEATURES = CORE_17_BINANCE_FEATURES
+BASE_1M_FEATURES = BASE_19_BINANCE_FEATURES
+ENGINEERED_FEATURES = ENGINEERED_10_FEATURES
+ALL_29_FEATURES_LIST = ALL_29_FEATURES
+FEAT_IDX = FEAT_IDX_29
 
 _SUB_ORDERFLOW = [
     "imbalance_5m", "imbalance_15m", "cvd_div_15m", "cvd_div_60m",
     "orderflow_pressure", "cvd_absorption_60m", "flow_persistence_5m_15m",
     "ret_5m_bps", "ret_15m_vol_norm", "rv_15m_bps", "rv_60m_bps", "vol_exp_15m_24h",
 ]
-_SUB_BASIS_CB = [
-    "perp_premium_z_24h", "cb_prem_z_24h", "basis_cb_spread", "prem_mom_interact",
-    "cvd_div_60m", "ret_15m_vol_norm", "ret_60m_vol_norm", "rv_60m_bps", "imbalance_15m", "mkt_avg_ret_60m_bps",
+_SUB_BASIS_FLOW = [
+    "perp_premium_z_24h", "basis_flow_spread", "prem_mom_interact",
+    "cvd_div_15m", "cvd_div_60m", "ret_15m_vol_norm", "ret_60m_vol_norm",
+    "rv_60m_bps", "imbalance_15m", "mkt_avg_ret_60m_bps",
 ]
 _SUB_VOL_BREAKOUT = [
     "rv_15m_bps", "rv_60m_bps", "vol_exp_15m_24h", "rv_rank_7d", "er_15m", "er_60m",
@@ -93,8 +66,8 @@ _SUB_VOL_BREAKOUT = [
 ]
 _SUB_XS_RELATIVE = [
     "rel_ret_60m_bps", "mkt_avg_ret_60m_bps", "rel_strength_div", "ret_60m_vol_norm",
-    "ret_4h_vol_norm", "cvd_div_60m", "perp_premium_z_24h", "cb_prem_z_24h",
-    "rv_60m_bps", "rv_rank_7d", "er_60m", "basis_cb_spread",
+    "ret_4h_vol_norm", "cvd_div_60m", "perp_premium_z_24h",
+    "rv_60m_bps", "rv_rank_7d", "er_60m", "basis_flow_spread",
 ]
 
 EXIT_PROFILES: dict[str, tuple[float, float, float, float]] = {
@@ -106,16 +79,16 @@ EXIT_PROFILES: dict[str, tuple[float, float, float, float]] = {
 
 DIRECTION_SPECS: list[dict[str, Any]] = [
     {
-        "id": "DIR_01_CORE18_16D",
-        "label": "方向1 · 核心18平稳因子 Bagging GBDT",
+        "id": "DIR_01_CORE17_16D",
+        "label": "方向1 · 核心17纯币安平稳因子 Bagging GBDT",
         "category": "核心底座",
-        "features": CORE_18_FEATURES,
+        "features": CORE_17_FEATURES,
         "lookback_days": 16,
         "half_life_days": 5.0,
         "kind": "hgb_bag3",
         "exit_profile": "std_asym",
         "edge_mult": 1.0,
-        "desc": "18 维平稳微结构因子 + 3 种子 Bagging 降方差，专攻 1.0bp 真实费率高边际单。",
+        "desc": "17 维纯币安实时可算平稳因子（零 Coinbase 断连偏移）+ 3 种子 Bagging，100% 训推一致。",
     },
     {
         "id": "DIR_02_ORDERFLOW_ABSORB",
@@ -130,16 +103,16 @@ DIRECTION_SPECS: list[dict[str, Any]] = [
         "desc": "聚焦 CVD 背离、主动买盘吸收与短周期成交流持续性 12 维因子。",
     },
     {
-        "id": "DIR_03_CROSS_EX_BASIS",
-        "label": "方向3 · 跨所 Coinbase×永续基差",
-        "category": "跨所套利",
-        "features": _SUB_BASIS_CB,
+        "id": "DIR_03_PERP_BASIS_FLOW",
+        "label": "方向3 · 永续基差×订单流背离",
+        "category": "基差订单流",
+        "features": _SUB_BASIS_FLOW,
         "lookback_days": 24,
         "half_life_days": 8.0,
         "kind": "hgb_med",
         "exit_profile": "std_asym",
         "edge_mult": 1.0,
-        "desc": "专攻 Coinbase 机构现货溢价与永续基差错价交互。",
+        "desc": "专攻纯币安永续溢价 Z-Score 与 60m 订单流背离错价交互，全天候稳定可算。",
     },
     {
         "id": "DIR_04_VOL_TURTLE_4X",
@@ -154,10 +127,10 @@ DIRECTION_SPECS: list[dict[str, Any]] = [
         "desc": "紧止损 (0.55x) + 4.2x 宽追踪，独立检验通道突破与波动压缩假设。",
     },
     {
-        "id": "DIR_05_CORE18_EXPAND",
-        "label": "方向5 · 核心18因子全周期累积记忆",
+        "id": "DIR_05_CORE17_EXPAND",
+        "label": "方向5 · 核心17因子全周期累积记忆",
         "category": "长记忆稳健",
-        "features": CORE_18_FEATURES,
+        "features": CORE_17_FEATURES,
         "lookback_days": 90,
         "half_life_days": 21.0,
         "kind": "hgb_med",
@@ -169,7 +142,7 @@ DIRECTION_SPECS: list[dict[str, Any]] = [
         "id": "DIR_06_DEEP_NONLINEAR",
         "label": "方向6 · 深层非线性交互 GBDT",
         "category": "深度交互",
-        "features": CORE_18_FEATURES,
+        "features": CORE_17_FEATURES,
         "lookback_days": 28,
         "half_life_days": 9.0,
         "kind": "hgb_deep",
@@ -181,7 +154,7 @@ DIRECTION_SPECS: list[dict[str, Any]] = [
         "id": "DIR_07_EXTRATREES_LOWVAR",
         "label": "方向7 · 极值随机森林 (ExtraTrees)",
         "category": "异构树集成",
-        "features": CORE_18_FEATURES,
+        "features": CORE_17_FEATURES,
         "lookback_days": 24,
         "half_life_days": 8.0,
         "kind": "et",
@@ -193,7 +166,7 @@ DIRECTION_SPECS: list[dict[str, Any]] = [
         "id": "DIR_08_ROBUST_LINEAR",
         "label": "方向8 · 强正则线性黑盒 (Ridge)",
         "category": "线性稳健",
-        "features": CORE_18_FEATURES,
+        "features": CORE_17_FEATURES,
         "lookback_days": 24,
         "half_life_days": 8.0,
         "kind": "ridge",
@@ -205,7 +178,7 @@ DIRECTION_SPECS: list[dict[str, Any]] = [
         "id": "DIR_09_HIGH_EDGE_SNIPER",
         "label": "方向9 · 高门槛长尾狙击手",
         "category": "精选高赔率",
-        "features": CORE_18_FEATURES,
+        "features": CORE_17_FEATURES,
         "lookback_days": 24,
         "half_life_days": 8.0,
         "kind": "hgb_med",
@@ -396,22 +369,10 @@ def _precompute_gross_candidate_table(sample_stride_min: int = 15) -> dict[str, 
         m = len(idxs)
 
         b_map = {
-            f: np.clip(np.nan_to_num(sdf[f].to_numpy()[idxs].astype(np.float64), nan=0.0, posinf=0.0, neginf=0.0), -5000.0, 5000.0)
+            f: sdf[f].to_numpy()[idxs].astype(np.float64)
             for f in BASE_1M_FEATURES
         }
-        eng_cols = [
-            b_map["ret_15m_vol_norm"] - 0.5 * b_map["ret_60m_vol_norm"],
-            b_map["imbalance_5m"] * b_map["vol_exp_15m_24h"],
-            b_map["cvd_div_60m"] * (1.0 - np.clip(b_map["er_60m"], 0.0, 1.0)),
-            b_map["cb_prem_z_24h"] - b_map["perp_premium_z_24h"],
-            b_map["vol_exp_15m_24h"] * b_map["er_15m"] * np.sign(b_map["ret_5m_bps"]),
-            b_map["rel_ret_60m_bps"] - 0.5 * b_map["mkt_avg_ret_60m_bps"],
-            b_map["dist_hi_24h_norm"] + b_map["dist_lo_24h_norm"],
-            b_map["rv_15m_bps"] / np.maximum(b_map["rv_60m_bps"] * 0.5, 5.0),
-            b_map["imbalance_5m"] * b_map["imbalance_15m"],
-            b_map["perp_premium_z_24h"] * b_map["ret_60m_vol_norm"],
-        ]
-        X_sym = np.column_stack([b_map[f] for f in BASE_1M_FEATURES] + [np.clip(c, -5000.0, 5000.0) for c in eng_cols])
+        X_sym = build_feature_matrix_from_base(b_map)
         all_ts.append(ts[idxs])
         all_sym.append(np.full(m, sym, dtype=object))
         all_X.append(X_sym)
@@ -602,22 +563,22 @@ def run_60d_auto_evolution_experiment(
     shadow_win_ms = 20 * 86_400_000
     min_hold_lock_ms = 120 * 3_600_000
 
-    core18_cols = np.arange(len(CORE_18_FEATURES), dtype=np.int64)
+    core17_cols = np.arange(len(CORE_17_FEATURES), dtype=np.int64)
     dir_col_idx = {d["id"]: np.array([FEAT_IDX[f] for f in d["features"]], dtype=np.int64) for d in DIRECTION_SPECS}
 
-    # Train V0 Base Champion (Gross-Target 3-Seed Bagged GBDT) strictly BEFORE `eval_start_ms`
+    # Train V0 Base Champion (Gross-Target 3-Seed Bagged GBDT on 17 pure Binance features) strictly BEFORE `eval_start_ms`
     std_ex = exits["std_asym"]
     v0_mask = (std_ex["exit_max"] <= eval_start_ms) & (ts >= eval_start_ms - 16 * 86_400_000)
     age_v0 = np.maximum((eval_start_ms - ts[v0_mask]) / 86_400_000.0, 0.0)
     w_v0 = np.exp(-np.log(2.0) * age_v0 / 5.0)
     v0_ml, v0_ms = _fit_direction_pair(
-        "hgb_bag3", X[v0_mask][:, core18_cols], std_ex["g_long"][v0_mask], std_ex["g_short"][v0_mask], w_v0, seed=seed
+        "hgb_bag3", X[v0_mask][:, core17_cols], std_ex["g_long"][v0_mask], std_ex["g_short"][v0_mask], w_v0, seed=seed
     )
 
-    incumbent_version = "CHAMP_V0_BAG3_1BP"
-    incumbent_source = "DIR_01_CORE18_16D"
+    incumbent_version = "CHAMP_V0_CORE17_1BP"
+    incumbent_source = "DIR_01_CORE17_16D"
     incumbent_exit_prof = "std_asym"
-    incumbent_cols = core18_cols.copy()
+    incumbent_cols = core17_cols.copy()
     incumbent_edge = edge_threshold_bps
     incumbent_ml, incumbent_ms = v0_ml, v0_ms
     incumbent_shadow: list[tuple[int, float]] = []
@@ -821,7 +782,7 @@ def run_60d_auto_evolution_experiment(
 
         # 4C. Static Frozen V0 Benchmark
         if is_eval:
-            Xw_v0 = X_win[:, core18_cols]
+            Xw_v0 = X_win[:, core17_cols]
             pl_st = np.clip(v0_ml.predict(Xw_v0), -60.0, 60.0)
             ps_st = np.clip(v0_ms.predict(Xw_v0), -60.0, 60.0)
             for j, gi in enumerate(win_idx):
@@ -908,7 +869,8 @@ def run_60d_auto_evolution_experiment(
             "exit_profile": incumbent_exit_prof,
             "edge_threshold_bps": incumbent_edge,
             "target_mode": "GROSS_ASYM_BPS",
-            "features": ALL_30_FEATURES,
+            "feature_schema_version": "BINANCE_29_V2",
+            "features": ALL_29_FEATURES_LIST,
             "incumbent_cols": incumbent_cols,
             "champion_models": (incumbent_ml, incumbent_ms),
             "all_10_direction_models": latest_models,
@@ -928,7 +890,7 @@ def run_60d_auto_evolution_experiment(
         "elapsed_seconds": round(time.perf_counter() - t0, 2),
         "retrain_hours": retrain_hours,
         "directions_count": len(DIRECTION_SPECS),
-        "total_features_count": len(ALL_30_FEATURES),
+        "total_features_count": len(ALL_29_FEATURES_LIST),
         "total_evolution_cycles": len(roll_times),
         "promotions_count": promo_count,
         "eval_span": f"{oos_days:.0f}天 · 抹茶1.0bp费率优化 10方向盲测 ({eval_start_str} -> {eval_end_str})",
@@ -942,7 +904,7 @@ def run_60d_auto_evolution_experiment(
         "max_dd_veto_pct": max_dd_veto_pct,
         "active_champion": incumbent_version,
         "active_champion_source": incumbent_source,
-        "model_path": str(EVOLVER_CHAMPION_PATH),
+        "model_path": "storage/models/hft_evolver/champion_latest.joblib",
         "zero_leakage_note": "Gross-Target 3-Seed Bagged GBDT + Causal Macro Pre-Event Pause Gate + Strictly Purged Rolling Split across 10 orthogonal directions (trained on live-synced incremental 1m data lake).",
         "evolving_oos": evo_stats,
         "mexc_maker_0bp_oos": maker_stats,

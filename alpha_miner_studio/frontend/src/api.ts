@@ -92,6 +92,8 @@ export const api = {
   getHftVault: () => request<any>("/api/hft/vault"),
   selectHftVaultStrategy: (vaultId: string, symbol = "BTCUSDT") =>
     request<any>(`/api/hft/vault/select/${encodeURIComponent(vaultId)}?symbol=${encodeURIComponent(symbol)}`, { method: "POST" }),
+  toggleHftVaultStrategy: (vaultId: string, enabled: boolean, symbol = "BTCUSDT") =>
+    request<any>(`/api/hft/vault/toggle/${encodeURIComponent(vaultId)}?enabled=${enabled ? "true" : "false"}&symbol=${encodeURIComponent(symbol)}`, { method: "POST" }),
   refreshHftVault5m: () =>
     request<any>("/api/hft/vault/refresh-5m", { method: "POST" }),
 };

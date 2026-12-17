@@ -205,14 +205,49 @@ def _load_vault_raw() -> dict[str, Any]:
     VAULT_DIR.mkdir(parents=True, exist_ok=True)
     VAULT_ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
     if not VAULT_JSON_PATH.exists():
-        return {"active_vault_id": "", "strategies": []}
-    return json.loads(VAULT_JSON_PATH.read_text(encoding="utf-8"))
+        return {"active_vault_id": "", "enabled_vault_ids": [], "strategies": []}
+    data = json.loads(VAULT_JSON_PATH.read_text(encoding="utf-8"))
+    data.setdefault("enabled_vault_ids", [])
+    return data
 
 
 def _save_vault_raw(data: dict[str, Any]) -> None:
     VAULT_DIR.mkdir(parents=True, exist_ok=True)
     VAULT_ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
     VAULT_JSON_PATH.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _ensure_default_enabled(vault: dict[str, Any]) -> None:
+    """Default-enable 5m Wick Absorption + newest clean BINANCE_29_V2 2h Champion in parallel."""
+    strats = vault.get("strategies", [])
+    valid_ids = {s["vault_id"] for s in strats}
+    enabled = [vid for vid in vault.get("enabled_vault_ids", []) if vid in valid_ids]
+    # Remove legacy skewed pre-fix ML models from auto-enabled set
+    by_id = {s["vault_id"]: s for s in strats}
+    enabled = [
+        vid for vid in enabled
+        if not (
+            by_id[vid].get("engine_kind") == "ML_CHAMPION_JOBLIB"
+            and by_id[vid].get("params", {}).get("feature_schema_version") != "BINANCE_29_V2"
+        )
+    ]
+    if not enabled and strats:
+        if "VAULT_HFT_5M_WICK_ABSORB" in valid_ids:
+            enabled.append("VAULT_HFT_5M_WICK_ABSORB")
+        v2_ml = next(
+            (
+                s["vault_id"]
+                for s in strats
+                if s.get("engine_kind") == "ML_CHAMPION_JOBLIB"
+                and s.get("params", {}).get("feature_schema_version") == "BINANCE_29_V2"
+            ),
+            None,
+        )
+        if v2_ml and v2_ml not in enabled:
+            enabled.append(v2_ml)
+        if not enabled:
+            enabled.append(strats[0]["vault_id"])
+    vault["enabled_vault_ids"] = enabled
 
 
 def archive_ml_champion_to_vault(
@@ -237,9 +272,11 @@ def archive_ml_champion_to_vault(
     src_dir = str(summary.get("active_champion_source", ""))
     fee_bp = float(summary.get("fee_oneway_bps", 1.0))
     edge_bp = float(summary.get("edge_threshold_bps", 15.6))
+    feat_cnt = int(summary.get("total_features_count", 29))
+    schema_ver = "BINANCE_29_V2" if feat_cnt == 29 else "LEGACY_30_V1"
     ts_tag = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d_%H%M")
     # Fingerprint so re-running the exact same model on same data updates cleanly while genuinely new winners are preserved!
-    sig_key = f"{champ_name}_{fee_bp:.1f}bp_{edge_bp:.1f}edge_{eo.get('trades')}_{eo.get('avg_net_bps')}"
+    sig_key = f"{schema_ver}_{champ_name}_{fee_bp:.1f}bp_{edge_bp:.1f}edge_{eo.get('trades')}_{eo.get('avg_net_bps')}"
 
     with _VAULT_LOCK:
         vault = _load_vault_raw()
@@ -248,6 +285,8 @@ def archive_ml_champion_to_vault(
             return existing
 
         vid = f"VAULT_ML_{champ_name}_{ts_tag}"
+        if any(s.get("vault_id") == vid for s in vault["strategies"]):
+            vid = f"{vid}_{dt.datetime.now(dt.timezone.utc).strftime('%S')}"
         dest_art = VAULT_ARTIFACTS_DIR / f"{vid}.joblib"
         shutil.copy2(champion_joblib_path, dest_art)
 
@@ -255,19 +294,20 @@ def archive_ml_champion_to_vault(
             "vault_id": vid,
             "fingerprint": sig_key,
             "created_at_utc": _now_utc_str(),
-            "strategy_name": f"2小时高安全垫进化冠军 · {champ_name}",
+            "strategy_name": f"2小时纯币安17因子进化冠军 · {champ_name}",
             "strategy_type": "2小时黑盒自进化",
             "engine_kind": "ML_CHAMPION_JOBLIB",
             "holding_label": "≤120分钟",
             "fee_tier_best": f"抹茶 {fee_bp:.1f}bp Taker / 0.0bp Maker",
             "source_round": str(summary.get("eval_span", "10方向自进化盲测")),
-            "desc": f"由 10 方向并发自进化竞技场晋级保留（源方向 {src_dir}），3种子Bagging毛收益目标 + 宏观防插针门控，永久归档留存不被后续重训删除。",
+            "desc": f"17维纯币安实时特征核(100%训推一致，零Coinbase偏移) + 10方向并发自进化晋级（源方向 {src_dir}），永久归档留存。",
             "params": {
                 "active_champion": champ_name,
                 "source_direction": src_dir,
                 "fee_oneway_bps": fee_bp,
                 "edge_threshold_bps": edge_bp,
                 "hold_min": 120,
+                "feature_schema_version": schema_ver,
             },
             "artifact_path": f"storage/models/hft_evolver/vault_artifacts/{vid}.joblib",
             "oos_metrics": {
@@ -290,6 +330,13 @@ def archive_ml_champion_to_vault(
         }
         # Prepend newest winner while preserving ALL previous winners!
         vault["strategies"].insert(0, rec)
+        if schema_ver == "BINANCE_29_V2":
+            # Auto-enable new clean V2 champion in parallel alongside 5m Wick Absorption
+            enabled = list(vault.get("enabled_vault_ids", []))
+            if vid not in enabled:
+                enabled.append(vid)
+            vault["enabled_vault_ids"] = enabled
+        _ensure_default_enabled(vault)
         if not vault.get("active_vault_id"):
             vault["active_vault_id"] = vid
         _save_vault_raw(vault)
@@ -337,15 +384,38 @@ def ensure_vault_seeded(refresh_rules: bool = False) -> dict[str, Any]:
 def get_strategy_vault() -> dict[str, Any]:
     with _VAULT_LOCK:
         vault = _load_vault_raw()
-        active_id = vault.get("active_vault_id", "")
         strats = vault.get("strategies", [])
+        changed = False
+        active_id = vault.get("active_vault_id", "")
         if strats and not any(s["vault_id"] == active_id for s in strats):
             active_id = strats[0]["vault_id"]
             vault["active_vault_id"] = active_id
+            changed = True
+        prev_en = list(vault.get("enabled_vault_ids", []))
+        _ensure_default_enabled(vault)
+        if vault["enabled_vault_ids"] != prev_en:
+            changed = True
+        if changed:
             _save_vault_raw(vault)
-        enriched = [{**s, "is_active": s["vault_id"] == active_id} for s in strats]
+        enabled_set = set(vault.get("enabled_vault_ids", []))
+        enriched = []
+        for s in strats:
+            is_legacy_ml = (
+                s.get("engine_kind") == "ML_CHAMPION_JOBLIB"
+                and s.get("params", {}).get("feature_schema_version") != "BINANCE_29_V2"
+            )
+            enriched.append(
+                {
+                    **s,
+                    "is_active": s["vault_id"] == active_id,
+                    "is_enabled": s["vault_id"] in enabled_set,
+                    "is_legacy_schema": is_legacy_ml,
+                }
+            )
         return {
             "active_vault_id": active_id,
+            "enabled_vault_ids": list(vault.get("enabled_vault_ids", [])),
+            "enabled_count": len(enabled_set),
             "total_saved": len(enriched),
             "strategies": enriched,
         }
@@ -360,11 +430,62 @@ def get_active_vault_strategy() -> dict[str, Any]:
     return v["strategies"][0]
 
 
-def select_vault_strategy(vault_id: str) -> dict[str, Any]:
+def get_enabled_vault_strategies() -> list[dict[str, Any]]:
+    """Return ALL enabled strategies for parallel 24/7 forward execution."""
+    v = ensure_vault_seeded(refresh_rules=False)
+    en_ids = set(v.get("enabled_vault_ids", []))
+    out = [s for s in v["strategies"] if s["vault_id"] in en_ids]
+    if not out and v["strategies"]:
+        return [get_active_vault_strategy()]
+    return out
+
+
+def toggle_vault_strategy(vault_id: str, enabled: bool | None = None) -> dict[str, Any]:
+    """Enable or disable a strategy in the multi-strategy parallel execution set."""
     with _VAULT_LOCK:
         vault = _load_vault_raw()
-        if not any(s["vault_id"] == vault_id for s in vault.get("strategies", [])):
+        target = next((s for s in vault.get("strategies", []) if s["vault_id"] == vault_id), None)
+        if target is None:
+            raise KeyError(f"Vault strategy {vault_id} not found")
+        if (
+            target.get("engine_kind") == "ML_CHAMPION_JOBLIB"
+            and target.get("params", {}).get("feature_schema_version") != "BINANCE_29_V2"
+            and enabled is not False
+        ):
+            raise ValueError("旧版含 Coinbase 特征偏移的历史模型仅作归档留存，请启用新版纯币安 17 因子冠军或 5m/10m 策略")
+
+        cur = list(vault.get("enabled_vault_ids", []))
+        want = (vault_id not in cur) if enabled is None else bool(enabled)
+        if want:
+            if vault_id not in cur:
+                cur.append(vault_id)
+        else:
+            if len(cur) <= 1 and vault_id in cur:
+                raise ValueError("至少需要保留 1 套运行中的策略")
+            cur = [x for x in cur if x != vault_id]
+        vault["enabled_vault_ids"] = cur
+        if vault.get("active_vault_id") not in cur and cur:
+            vault["active_vault_id"] = cur[0]
+        _save_vault_raw(vault)
+    return get_strategy_vault()
+
+
+def select_vault_strategy(vault_id: str) -> dict[str, Any]:
+    """Focus a strategy in the UI detail view (and ensure it is enabled if not a legacy skewed model)."""
+    with _VAULT_LOCK:
+        vault = _load_vault_raw()
+        target = next((s for s in vault.get("strategies", []) if s["vault_id"] == vault_id), None)
+        if target is None:
             raise KeyError(f"Vault strategy {vault_id} not found")
         vault["active_vault_id"] = vault_id
+        is_legacy_ml = (
+            target.get("engine_kind") == "ML_CHAMPION_JOBLIB"
+            and target.get("params", {}).get("feature_schema_version") != "BINANCE_29_V2"
+        )
+        if not is_legacy_ml:
+            cur = list(vault.get("enabled_vault_ids", []))
+            if vault_id not in cur:
+                cur.append(vault_id)
+                vault["enabled_vault_ids"] = cur
         _save_vault_raw(vault)
     return get_strategy_vault()

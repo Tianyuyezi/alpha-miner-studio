@@ -1,14 +1,580 @@
 {
   "initial_capital_usd": 10000.0,
-  "cash_pnl_usd": 0.0,
+  "cash_pnl_usd": 4.1474,
   "notional_per_trade": 2000.0,
   "fee_oneway_bps": 1.0,
   "slip_oneway_bps": 0.3,
   "open_positions": [],
-  "closed_trades": [],
-  "audit_log": [],
-  "cooldown_until_ms": {},
-  "last_tick_utc": "",
-  "tick_count": 0,
-  "started_utc": "2026-12-16T14:47:53Z"
+  "closed_trades": [
+    {
+      "trade_id": "FWD_09cf268b",
+      "strategy_id": "VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "champion": "CHAMP_V1_06_DEEP_NONLINEAR",
+      "symbol": "ETHUSDT",
+      "side": "SELL",
+      "entry_time": 1797486120000,
+      "exit_time": 1797486420000,
+      "entry_utc": "2026-12-17 05:42",
+      "exit_utc": "2026-12-17 05:47",
+      "entry_price": 1405.48,
+      "exit_price": 1402.2,
+      "holding_min": 5,
+      "gross_bps": 23.34,
+      "cost_bps": 2.6,
+      "net_bps": 20.74,
+      "pnl_usd": 4.15,
+      "exit_reason": "TIME_5M",
+      "venue": "MEXC_LIVE_BOOK_SIM",
+      "feed_source": "MEXC_BINANCE_1M_LIVE"
+    }
+  ],
+  "audit_log": [
+    {
+      "ts_utc": "2026-12-17 04:58:50Z",
+      "bar_utc": "04:59",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (4618ms)",
+      "top_signal": "[≤120分钟] SOLUSDT 预测毛收益 多 +2.5 · 空 +3.9 bp (门槛 16.4) | [5分钟] SOLUSDT 5m涨跌 -10.8bp(z=-0.90) · 影线 -1.8bp · rv60=48 er=0.08",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 04:59:54Z",
+      "bar_utc": "05:00",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (3350ms)",
+      "top_signal": "[≤120分钟] BNBUSDT 预测毛收益 多 +1.7 · 空 +3.4 bp (门槛 16.4) | [5分钟] ETHUSDT 5m涨跌 -10.9bp(z=-1.02) · 影线 +1.4bp · rv60=43 er=0.01",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:00:57Z",
+      "bar_utc": "05:01",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (2811ms)",
+      "top_signal": "[≤120分钟] BNBUSDT 预测毛收益 多 +1.7 · 空 +3.4 bp (门槛 16.4) | [5分钟] BNBUSDT 5m涨跌 -8.3bp(z=-1.33) · 影线 +4.6bp · rv60=36 er=0.09",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:02:01Z",
+      "bar_utc": "05:02",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (3018ms)",
+      "top_signal": "[≤120分钟] ETHUSDT 预测毛收益 多 +2.5 · 空 +3.4 bp (门槛 16.4) | [5分钟] BNBUSDT 5m涨跌 -11.5bp(z=-1.77) · 影线 -1.6bp · rv60=36 er=0.13",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:03:04Z",
+      "bar_utc": "05:03",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (2735ms)",
+      "top_signal": "[≤120分钟] ETHUSDT 预测毛收益 多 +2.5 · 空 +3.4 bp (门槛 16.4) | [5分钟] BNBUSDT 5m涨跌 -9.2bp(z=-1.46) · 影线 -1.6bp · rv60=36 er=0.14",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:04:07Z",
+      "bar_utc": "05:04",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (3214ms)",
+      "top_signal": "[≤120分钟] BNBUSDT 预测毛收益 多 -1.1 · 空 +3.7 bp (门槛 16.4) | [5分钟] BNBUSDT 5m涨跌 -5.1bp(z=-0.73) · 影线 +0.0bp · rv60=36 er=0.12",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:05:10Z",
+      "bar_utc": "05:06",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (1934ms)",
+      "top_signal": "[≤120分钟] BNBUSDT 预测毛收益 多 -1.1 · 空 +3.7 bp (门槛 16.4) | [5分钟] BTCUSDT 5m涨跌 +8.0bp(z=+0.82) · 影线 -1.6bp · rv60=49 er=0.05",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:06:14Z",
+      "bar_utc": "05:07",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (4330ms)",
+      "top_signal": "[≤120分钟] BNBUSDT 预测毛收益 多 -1.1 · 空 +3.7 bp (门槛 16.4) | [5分钟] BNBUSDT 5m涨跌 +8.1bp(z=+1.15) · 影线 -0.9bp · rv60=35 er=0.11",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:07:17Z",
+      "bar_utc": "05:08",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (2456ms)",
+      "top_signal": "[≤120分钟] SOLUSDT 预测毛收益 多 +2.5 · 空 +3.9 bp (门槛 16.4) | [5分钟] SOLUSDT 5m涨跌 -7.2bp(z=-0.73) · 影线 -0.0bp · rv60=46 er=0.03",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:08:26Z",
+      "bar_utc": "05:09",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (7755ms)",
+      "top_signal": "[≤120分钟] BNBUSDT 预测毛收益 多 -1.1 · 空 +3.7 bp (门槛 16.4) | [5分钟] BTCUSDT 5m涨跌 +8.8bp(z=+0.91) · 影线 -0.8bp · rv60=47 er=0.04",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:09:31Z",
+      "bar_utc": "05:10",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (5266ms)",
+      "top_signal": "[≤120分钟] BTCUSDT 预测毛收益 多 -1.4 · 空 +3.4 bp (门槛 16.4) | [5分钟] BTCUSDT 5m涨跌 +17.4bp(z=+1.75) · 影线 -2.0bp · rv60=47 er=0.04",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:10:34Z",
+      "bar_utc": "05:11",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (2734ms)",
+      "top_signal": "[≤120分钟] BNBUSDT 预测毛收益 多 -1.1 · 空 +3.7 bp (门槛 16.4) | [5分钟] BNBUSDT 5m涨跌 -7.4bp(z=-0.89) · 影线 -0.2bp · rv60=34 er=0.11",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:11:38Z",
+      "bar_utc": "05:12",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (3523ms)",
+      "top_signal": "[≤120分钟] ETHUSDT 预测毛收益 多 -1.4 · 空 +3.4 bp (门槛 16.4) | [5分钟] BNBUSDT 5m涨跌 -6.9bp(z=-0.83) · 影线 -0.7bp · rv60=34 er=0.08",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:12:41Z",
+      "bar_utc": "05:13",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (2562ms)",
+      "top_signal": "[≤120分钟] BNBUSDT 预测毛收益 多 -1.1 · 空 +2.8 bp (门槛 16.4) | [5分钟] BNBUSDT 5m涨跌 -10.1bp(z=-1.10) · 影线 +0.2bp · rv60=34 er=0.08",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:13:44Z",
+      "bar_utc": "05:14",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (2775ms)",
+      "top_signal": "[≤120分钟] BNBUSDT 预测毛收益 多 -1.1 · 空 +3.7 bp (门槛 16.4) | [5分钟] BNBUSDT 5m涨跌 -12.9bp(z=-1.40) · 影线 +3.0bp · rv60=34 er=0.07",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:14:49Z",
+      "bar_utc": "05:15",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (4205ms)",
+      "top_signal": "[≤120分钟] BNBUSDT 预测毛收益 多 -1.1 · 空 +3.7 bp (门槛 16.4) | [5分钟] BNBUSDT 5m涨跌 -15.9bp(z=-1.72) · 影线 +1.2bp · rv60=33 er=0.02",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:15:54Z",
+      "bar_utc": "05:16",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (4433ms)",
+      "top_signal": "[≤120分钟] BNBUSDT 预测毛收益 多 -2.2 · 空 +3.7 bp (门槛 16.4) | [5分钟] SOLUSDT 5m涨跌 +9.0bp(z=+0.78) · 影线 +1.8bp · rv60=44 er=0.10",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:17:04Z",
+      "bar_utc": "05:17",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (8876ms)",
+      "top_signal": "[≤120分钟] BNBUSDT 预测毛收益 多 +1.6 · 空 +3.4 bp (门槛 16.4) | [5分钟] SOLUSDT 5m涨跌 +21.6bp(z=+1.53) · 影线 -7.2bp · rv60=47 er=0.13",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:18:06Z",
+      "bar_utc": "05:18",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (2288ms)",
+      "top_signal": "[≤120分钟] BNBUSDT 预测毛收益 多 +1.6 · 空 +3.4 bp (门槛 16.4) | [5分钟] ETHUSDT 5m涨跌 +32.3bp(z=+2.28) · 影线 -1.1bp · rv60=41 er=0.14",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:19:09Z",
+      "bar_utc": "05:20",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (2765ms)",
+      "top_signal": "[≤120分钟] ETHUSDT 预测毛收益 多 +2.4 · 空 +3.4 bp (门槛 16.4) | [5分钟] ETHUSDT 5m涨跌 +18.8bp(z=+1.26) · 影线 -2.7bp · rv60=42 er=0.06",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:20:13Z",
+      "bar_utc": "05:21",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (3067ms)",
+      "top_signal": "[≤120分钟] BNBUSDT 预测毛收益 多 -3.8 · 空 +3.4 bp (门槛 16.4) | [5分钟] ETHUSDT 5m涨跌 +20.7bp(z=+1.39) · 影线 -0.4bp · rv60=42 er=0.07",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:21:15Z",
+      "bar_utc": "05:22",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (2094ms)",
+      "top_signal": "[≤120分钟] BNBUSDT 预测毛收益 多 -3.5 · 空 +3.4 bp (门槛 16.4) | [5分钟] SOLUSDT 5m涨跌 -12.6bp(z=-0.92) · 影线 -3.6bp · rv60=45 er=0.03",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:22:18Z",
+      "bar_utc": "05:23",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (2505ms)",
+      "top_signal": "[≤120分钟] ETHUSDT 预测毛收益 多 +2.4 · 空 +3.4 bp (门槛 16.4) | [5分钟] BTCUSDT 5m涨跌 -18.0bp(z=-0.96) · 影线 +0.0bp · rv60=49 er=0.04",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:23:21Z",
+      "bar_utc": "05:24",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (2348ms)",
+      "top_signal": "[≤120分钟] BNBUSDT 预测毛收益 多 +1.6 · 空 +3.4 bp (门槛 16.4) | [5分钟] BTCUSDT 5m涨跌 -9.2bp(z=-0.50) · 影线 -0.9bp · rv60=49 er=0.03",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:24:24Z",
+      "bar_utc": "05:25",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (2926ms)",
+      "top_signal": "[≤120分钟] BNBUSDT 预测毛收益 多 +1.6 · 空 +3.4 bp (门槛 16.4) | [5分钟] SOLUSDT 5m涨跌 +10.8bp(z=+0.83) · 影线 +0.0bp · rv60=45 er=0.03",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:25:27Z",
+      "bar_utc": "05:26",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (2514ms)",
+      "top_signal": "[≤120分钟] ETHUSDT 预测毛收益 多 +2.4 · 空 +3.4 bp (门槛 16.4) | [5分钟] SOLUSDT 5m涨跌 +14.4bp(z=+1.12) · 影线 +1.8bp · rv60=45 er=0.02",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:26:32Z",
+      "bar_utc": "05:27",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (4501ms)",
+      "top_signal": "[≤120分钟] BNBUSDT 预测毛收益 多 +0.2 · 空 +3.7 bp (门槛 16.4) | [5分钟] SOLUSDT 5m涨跌 +9.0bp(z=+0.69) · 影线 +5.4bp · rv60=45 er=0.03",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:27:35Z",
+      "bar_utc": "05:28",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (2652ms)",
+      "top_signal": "[≤120分钟] ETHUSDT 预测毛收益 多 +2.4 · 空 +3.4 bp (门槛 16.4) | [5分钟] SOLUSDT 5m涨跌 +5.4bp(z=+0.43) · 影线 +1.8bp · rv60=43 er=0.07",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:28:39Z",
+      "bar_utc": "05:29",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (4076ms)",
+      "top_signal": "[≤120分钟] BNBUSDT 预测毛收益 多 +0.2 · 空 +3.7 bp (门槛 16.4) | [5分钟] ETHUSDT 5m涨跌 +10.7bp(z=+0.67) · 影线 -3.7bp · rv60=43 er=0.12",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:29:44Z",
+      "bar_utc": "05:30",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (4048ms)",
+      "top_signal": "[≤120分钟] ETHUSDT 预测毛收益 多 +1.2 · 空 +3.4 bp (门槛 16.4) | [5分钟] BTCUSDT 5m涨跌 -7.6bp(z=-0.41) · 影线 -0.0bp · rv60=49 er=0.04",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:30:48Z",
+      "bar_utc": "05:31",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (3995ms)",
+      "top_signal": "[≤120分钟] SOLUSDT 预测毛收益 多 +2.5 · 空 +3.4 bp (门槛 16.4) | [5分钟] ETHUSDT 5m涨跌 +22.3bp(z=+1.23) · 影线 -6.6bp · rv60=44 er=0.14",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:31:52Z",
+      "bar_utc": "05:32",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (3148ms)",
+      "top_signal": "[≤120分钟] BTCUSDT 预测毛收益 多 -2.2 · 空 +3.4 bp (门槛 16.4) | [5分钟] ETHUSDT 5m涨跌 +25.4bp(z=+1.79) · 影线 -4.4bp · rv60=45 er=0.15",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:32:55Z",
+      "bar_utc": "05:33",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (2393ms)",
+      "top_signal": "[≤120分钟] BNBUSDT 预测毛收益 多 -2.2 · 空 +3.7 bp (门槛 16.4) | [5分钟] ETHUSDT 5m涨跌 +20.5bp(z=+1.40) · 影线 -0.1bp · rv60=46 er=0.11",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:33:58Z",
+      "bar_utc": "05:34",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (3310ms)",
+      "top_signal": "[≤120分钟] BTCUSDT 预测毛收益 多 -2.2 · 空 +3.4 bp (门槛 16.4) | [5分钟] ETHUSDT 5m涨跌 +11.3bp(z=+0.77) · 影线 +3.1bp · rv60=46 er=0.11",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:35:02Z",
+      "bar_utc": "05:35",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (3397ms)",
+      "top_signal": "[≤120分钟] BNBUSDT 预测毛收益 多 +0.6 · 空 +3.7 bp (门槛 16.4) | [5分钟] ETHUSDT 5m涨跌 +6.5bp(z=+0.47) · 影线 -1.7bp · rv60=45 er=0.12",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:36:07Z",
+      "bar_utc": "05:36",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (4784ms)",
+      "top_signal": "[≤120分钟] BNBUSDT 预测毛收益 多 -2.2 · 空 +3.7 bp (门槛 16.4) | [5分钟] BNBUSDT 5m涨跌 -6.2bp(z=-0.84) · 影线 +1.6bp · rv60=39 er=0.01",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:37:11Z",
+      "bar_utc": "05:38",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (3576ms)",
+      "top_signal": "[≤120分钟] BNBUSDT 预测毛收益 多 -2.2 · 空 +3.7 bp (门槛 16.4) | [5分钟] BTCUSDT 5m涨跌 -16.2bp(z=-1.48) · 影线 -0.9bp · rv60=49 er=0.02",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:38:18Z",
+      "bar_utc": "05:39",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (6116ms)",
+      "top_signal": "[≤120分钟] SOLUSDT 预测毛收益 多 -1.4 · 空 +3.4 bp (门槛 16.4) | [5分钟] BTCUSDT 5m涨跌 -14.3bp(z=-1.31) · 影线 -2.6bp · rv60=49 er=0.02",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:39:21Z",
+      "bar_utc": "05:40",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (2541ms)",
+      "top_signal": "[≤120分钟] BNBUSDT 预测毛收益 多 -2.2 · 空 +3.7 bp (门槛 16.4) | [5分钟] SOLUSDT 5m涨跌 +10.8bp(z=+1.06) · 影线 -1.8bp · rv60=43 er=0.05",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:40:23Z",
+      "bar_utc": "05:41",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (2521ms)",
+      "top_signal": "[≤120分钟] BTCUSDT 预测毛收益 多 -2.2 · 空 +3.7 bp (门槛 16.4) | [5分钟] SOLUSDT 5m涨跌 +12.6bp(z=+1.18) · 影线 +5.4bp · rv60=44 er=0.06",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:41:30Z",
+      "bar_utc": "05:42",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (6010ms)",
+      "top_signal": "[≤120分钟] BTCUSDT 预测毛收益 多 -2.2 · 空 +3.7 bp (门槛 16.4) | [5分钟] SOLUSDT 5m涨跌 +18.0bp(z=+1.60) · 影线 +1.8bp · rv60=44 er=0.09",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:42:34Z",
+      "bar_utc": "05:43",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (3026ms)",
+      "top_signal": "[≤120分钟] BTCUSDT 预测毛收益 多 -0.9 · 空 +3.7 bp (门槛 16.4) | [5分钟] ETHUSDT 5m涨跌 +40.6bp(z=+2.20) · 影线 -8.0bp · rv60=50 er=0.20",
+      "result": "前向开仓 [5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)] ETHUSDT SELL @ 1405.4800"
+    },
+    {
+      "ts_utc": "2026-12-17 05:43:38Z",
+      "bar_utc": "05:44",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (3234ms)",
+      "top_signal": "[≤120分钟] BTCUSDT 预测毛收益 多 -2.2 · 空 +3.7 bp (门槛 16.4) | [5分钟] ETHUSDT 5m涨跌 +32.3bp(z=+1.79) · 影线 -0.1bp · rv60=49 er=0.11",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:44:41Z",
+      "bar_utc": "05:45",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (3134ms)",
+      "top_signal": "[≤120分钟] SOLUSDT 预测毛收益 多 +2.5 · 空 +3.4 bp (门槛 16.4) | [5分钟] ETHUSDT 5m涨跌 +21.8bp(z=+1.19) · 影线 -2.6bp · rv60=48 er=0.13",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:45:44Z",
+      "bar_utc": "05:46",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (2782ms)",
+      "top_signal": "[≤120分钟] BTCUSDT 预测毛收益 多 -1.4 · 空 +2.8 bp (门槛 16.4) | [5分钟] BNBUSDT 5m涨跌 -7.4bp(z=-0.61) · 影线 -4.1bp · rv60=39 er=0.03",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:46:48Z",
+      "bar_utc": "05:47",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (3375ms)",
+      "top_signal": "[≤120分钟] ETHUSDT 预测毛收益 多 -3.8 · 空 +3.4 bp (门槛 16.4) | [5分钟] SOLUSDT 5m涨跌 -17.9bp(z=-1.37) · 影线 +1.8bp · rv60=40 er=0.04",
+      "result": "前向平仓 [5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)] ETHUSDT SELL (TIME_5M, +20.7bp, $+4.15)"
+    },
+    {
+      "ts_utc": "2026-12-17 05:47:53Z",
+      "bar_utc": "05:48",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (4008ms)",
+      "top_signal": "[≤120分钟] SOLUSDT 预测毛收益 多 -2.2 · 空 +3.4 bp (门槛 16.4) | [5分钟] BNBUSDT 5m涨跌 -28.0bp(z=-2.27) · 影线 -2.8bp · rv60=39 er=0.00",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:48:55Z",
+      "bar_utc": "05:49",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (2262ms)",
+      "top_signal": "[≤120分钟] BNBUSDT 预测毛收益 多 -1.1 · 空 +3.7 bp (门槛 16.4) | [5分钟] SOLUSDT 5m涨跌 -21.5bp(z=-1.80) · 影线 -1.8bp · rv60=40 er=0.01",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:49:58Z",
+      "bar_utc": "05:50",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (2257ms)",
+      "top_signal": "[≤120分钟] BNBUSDT 预测毛收益 多 -1.1 · 空 +3.7 bp (门槛 16.4) | [5分钟] SOLUSDT 5m涨跌 -21.6bp(z=-1.77) · 影线 +3.6bp · rv60=40 er=0.00",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:51:02Z",
+      "bar_utc": "05:51",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (2522ms)",
+      "top_signal": "[≤120分钟] BTCUSDT 预测毛收益 多 -1.5 · 空 +3.7 bp (门槛 16.4) | [5分钟] SOLUSDT 5m涨跌 -19.8bp(z=-1.64) · 影线 +0.0bp · rv60=40 er=0.01",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:52:05Z",
+      "bar_utc": "05:52",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (2209ms)",
+      "top_signal": "[≤120分钟] BTCUSDT 预测毛收益 多 -1.5 · 空 +3.7 bp (门槛 16.4) | [5分钟] SOLUSDT 5m涨跌 -14.4bp(z=-1.18) · 影线 +5.4bp · rv60=40 er=0.04",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:53:08Z",
+      "bar_utc": "05:53",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (2881ms)",
+      "top_signal": "[≤120分钟] BTCUSDT 预测毛收益 多 -4.7 · 空 +3.7 bp (门槛 16.4) | [5分钟] SOLUSDT 5m涨跌 -7.2bp(z=-0.58) · 影线 +3.6bp · rv60=40 er=0.00",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:54:11Z",
+      "bar_utc": "05:55",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (2268ms)",
+      "top_signal": "[≤120分钟] BTCUSDT 预测毛收益 多 -4.7 · 空 +3.7 bp (门槛 16.4) | [5分钟] BTCUSDT 5m涨跌 +18.0bp(z=+1.01) · 影线 -4.3bp · rv60=51 er=0.00",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:55:16Z",
+      "bar_utc": "05:56",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (5075ms)",
+      "top_signal": "[≤120分钟] BTCUSDT 预测毛收益 多 -4.7 · 空 +3.7 bp (门槛 16.4) | [5分钟] BTCUSDT 5m涨跌 +15.6bp(z=+0.88) · 影线 +5.5bp · rv60=51 er=0.03",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:56:21Z",
+      "bar_utc": "05:57",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (4121ms)",
+      "top_signal": "[≤120分钟] BTCUSDT 预测毛收益 多 -4.7 · 空 +3.7 bp (门槛 16.4) | [5分钟] BTCUSDT 5m涨跌 +23.5bp(z=+1.34) · 影线 -3.4bp · rv60=51 er=0.04",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:57:23Z",
+      "bar_utc": "05:58",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (2440ms)",
+      "top_signal": "[≤120分钟] BNBUSDT 预测毛收益 多 -1.1 · 空 +4.2 bp (门槛 16.4) | [5分钟] BTCUSDT 5m涨跌 +15.7bp(z=+1.00) · 影线 -0.5bp · rv60=51 er=0.08",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:58:29Z",
+      "bar_utc": "05:59",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (5269ms)",
+      "top_signal": "[≤120分钟] BTCUSDT 预测毛收益 多 -2.2 · 空 +3.7 bp (门槛 16.4) | [5分钟] ETHUSDT 5m涨跌 -7.0bp(z=-0.60) · 影线 -0.4bp · rv60=48 er=0.16",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 05:59:33Z",
+      "bar_utc": "06:00",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (4124ms)",
+      "top_signal": "[≤120分钟] BNBUSDT 预测毛收益 多 -2.2 · 空 +3.7 bp (门槛 16.4) | [5分钟] BNBUSDT 5m涨跌 +8.3bp(z=+0.82) · 影线 +0.0bp · rv60=41 er=0.07",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 06:00:37Z",
+      "bar_utc": "06:01",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (3444ms)",
+      "top_signal": "[≤120分钟] BTCUSDT 预测毛收益 多 -2.2 · 空 +3.7 bp (门槛 16.4) | [5分钟] SOLUSDT 5m涨跌 +12.6bp(z=+1.20) · 影线 -3.6bp · rv60=40 er=0.11",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    },
+    {
+      "ts_utc": "2026-12-17 06:01:51Z",
+      "bar_utc": "06:02",
+      "strategy_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344,VAULT_HFT_5M_WICK_ABSORB",
+      "strategy_name": "并行 2 套 · 2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR + 5分钟高波插针流动性吸收反转 (HFT_5M_WICK_ABSORB)",
+      "feed": "MEXC_BINANCE_1M_LIVE (12872ms)",
+      "top_signal": "[≤120分钟] BTCUSDT 预测毛收益 多 -4.0 · 空 +2.8 bp (门槛 16.4) | [5分钟] SOLUSDT 5m涨跌 +9.0bp(z=+0.93) · 影线 -1.8bp · rv60=41 er=0.08",
+      "result": "并行巡检 2 套策略通过：无达标信号，空仓等待"
+    }
+  ],
+  "cooldown_until_ms": {
+    "VAULT_HFT_5M_WICK_ABSORB:ETHUSDT": 1797486480000
+  },
+  "last_tick_utc": "2026-12-17T06:01:51Z",
+  "tick_count": 118,
+  "started_utc": "2026-12-17T03:56:45Z"
 }

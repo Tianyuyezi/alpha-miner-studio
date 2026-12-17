@@ -35,7 +35,7 @@ from engine.hft.live_monitor import (
     reset_live_hft_paper,
     tick_live_hft_paper,
 )
-from engine.hft.strategy_vault import ensure_vault_seeded, select_vault_strategy
+from engine.hft.strategy_vault import ensure_vault_seeded, select_vault_strategy, toggle_vault_strategy
 from engine.news_intel.intel import classify_headline, fetch_free_live_crypto_news
 from engine.paper_trader.runner import PaperTradingEngine
 from engine.pipeline import run_studio_experiment
@@ -578,6 +578,21 @@ def api_hft_vault_select(vault_id: str, symbol: str = Query("BTCUSDT")):
         select_vault_strategy(vault_id)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc))
+    return get_live_hft_monitor(symbol=symbol, force_refresh=False)
+
+
+@app.post("/api/hft/vault/toggle/{vault_id}")
+def api_hft_vault_toggle(
+    vault_id: str,
+    enabled: bool = Query(...),
+    symbol: str = Query("BTCUSDT"),
+):
+    try:
+        toggle_vault_strategy(vault_id, enabled=enabled)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
     return get_live_hft_monitor(symbol=symbol, force_refresh=False)
 
 

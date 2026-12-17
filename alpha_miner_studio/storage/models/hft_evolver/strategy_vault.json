@@ -2,6 +2,44 @@
   "active_vault_id": "VAULT_HFT_5M_WICK_ABSORB",
   "strategies": [
     {
+      "vault_id": "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344",
+      "fingerprint": "BINANCE_29_V2_CHAMP_V1_06_DEEP_NONLINEAR_1.0bp_15.6edge_940_1.86",
+      "created_at_utc": "2026-12-17 03:44:50 UTC",
+      "strategy_name": "2小时纯币安17因子进化冠军 · CHAMP_V1_06_DEEP_NONLINEAR",
+      "strategy_type": "2小时黑盒自进化",
+      "engine_kind": "ML_CHAMPION_JOBLIB",
+      "holding_label": "≤120分钟",
+      "fee_tier_best": "抹茶 1.0bp Taker / 0.0bp Maker",
+      "source_round": "62天 · 抹茶1.0bp费率优化 10方向盲测 (2026-10-16 -> 2026-12-17)",
+      "desc": "17维纯币安实时特征核(100%训推一致，零Coinbase偏移) + 10方向并发自进化晋级（源方向 DIR_06_DEEP_NONLINEAR），永久归档留存。",
+      "params": {
+        "active_champion": "CHAMP_V1_06_DEEP_NONLINEAR",
+        "source_direction": "DIR_06_DEEP_NONLINEAR",
+        "fee_oneway_bps": 1.0,
+        "edge_threshold_bps": 15.6,
+        "hold_min": 120,
+        "feature_schema_version": "BINANCE_29_V2"
+      },
+      "artifact_path": "storage/models/hft_evolver/vault_artifacts/VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344.joblib",
+      "oos_metrics": {
+        "oos_days": 61.5,
+        "trades": 940,
+        "trades_per_day": 15.1,
+        "win_rate_pct": 43.7,
+        "payoff_ratio": 1.35,
+        "avg_gross_bps": 4.46,
+        "net_maker_0bp": 3.86,
+        "sharpe_maker_0bp": 2.0,
+        "ann_maker_0bp_pct": 42.7,
+        "net_taker_1bp": 1.86,
+        "sharpe_taker_1bp": 0.98,
+        "ann_taker_1bp_pct": 20.6,
+        "profit_factor_1bp": 1.05,
+        "max_dd_pct": 6.08,
+        "monthly_gross_bps": {}
+      }
+    },
+    {
       "vault_id": "VAULT_ML_CHAMP_V1_09_HIGH_EDGE_SNIPER_20261216_1426",
       "fingerprint": "CHAMP_V1_09_HIGH_EDGE_SNIPER_1.0bp_15.6edge_836_4.47",
       "created_at_utc": "2026-12-16 14:26:11 UTC",
@@ -160,5 +198,9 @@
         }
       }
     }
+  ],
+  "enabled_vault_ids": [
+    "VAULT_HFT_5M_WICK_ABSORB",
+    "VAULT_ML_CHAMP_V1_06_DEEP_NONLINEAR_20261217_0344"
   ]
 }

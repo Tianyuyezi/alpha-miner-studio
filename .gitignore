@@ -41,6 +41,7 @@ alpha_miner_studio/storage/parquet/*
 !alpha_miner_studio/storage/parquet/studio_master_panel_15m.parquet
 !alpha_miner_studio/storage/parquet/studio_candles_1h.parquet
 !alpha_miner_studio/storage/parquet/hft_1m_live_master.parquet
+!alpha_miner_studio/storage/parquet/hft_1m_raw_ring_cache.parquet
 !alpha_miner_studio/storage/parquet/coinbase_BTCUSD_15m_2026-06-17_to_2026-12-13.parquet
 
 # Secrets / Environment Files (never commit)

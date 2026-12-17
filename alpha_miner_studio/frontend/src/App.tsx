@@ -411,9 +411,22 @@ export default function App() {
     try {
       const res = await api.selectHftVaultStrategy(vaultId, evoLiveSymbol);
       setEvoLiveData(res);
-      msgApi.success(`已切换当前前向模拟执行策略：${strategyName}`);
+      msgApi.success(`已聚焦主图视图并纳入并行监控：${strategyName}`);
     } catch (e: any) {
       msgApi.error(`切换策略失败: ${e.message}`);
+    } finally {
+      setLoadingEvoLive(false);
+    }
+  };
+
+  const handleToggleVaultStrategy = async (vaultId: string, enabled: boolean, strategyName: string) => {
+    setLoadingEvoLive(true);
+    try {
+      const res = await api.toggleHftVaultStrategy(vaultId, enabled, evoLiveSymbol);
+      setEvoLiveData(res);
+      msgApi.success(enabled ? `已加入多策略并行运行：${strategyName}` : `已从并行运行中停用：${strategyName}`);
+    } catch (e: any) {
+      msgApi.error(`切换并行状态失败: ${e.message}`);
     } finally {
       setLoadingEvoLive(false);
     }
@@ -2005,10 +2018,13 @@ export default function App() {
                                       render: (name: string, r: any) => (
                                         <Space direction="vertical" size={0}>
                                           <Space size={5} wrap>
-                                            <Text strong style={{ color: r.is_active ? "#00c896" : "#f1f5f9" }}>{name}</Text>
+                                            <Text strong style={{ color: r.is_enabled ? "#00c896" : "#f1f5f9" }}>{name}</Text>
                                             <Tag color={r.holding_label === "5分钟" ? "cyan" : r.holding_label === "10分钟" ? "blue" : "purple"} style={{ fontSize: 10, margin: 0 }}>
                                               {r.holding_label}
                                             </Tag>
+                                            {r.is_legacy_schema && (
+                                              <Tag color="default" style={{ fontSize: 10, margin: 0 }}>旧18因子归档</Tag>
+                                            )}
                                           </Space>
                                           <Text type="secondary" style={{ fontSize: 11 }}>{r.desc}</Text>
                                         </Space>
@@ -2070,20 +2086,31 @@ export default function App() {
                                       render: (_: any, r: any) => `-${r.oos_metrics?.max_dd_pct ?? 0}%`,
                                     },
                                     {
-                                      title: "选择的策略",
+                                      title: "多策略并行 / 主图",
                                       key: "sel",
-                                      width: 122,
+                                      width: 168,
                                       fixed: "right" as const,
-                                      render: (_: any, r: any) =>
-                                        r.is_active ? (
-                                          <Tag color="success" icon={<CheckCircleOutlined />} style={{ fontWeight: 600, margin: 0 }}>
-                                            当前执行中
-                                          </Tag>
-                                        ) : (
-                                          <Button size="small" type="primary" ghost loading={loadingEvoLive} onClick={() => handleSelectVaultStrategy(r.vault_id, r.strategy_name)}>
-                                            选为当前策略
-                                          </Button>
-                                        ),
+                                      render: (_: any, r: any) => (
+                                        <Space size={6}>
+                                          <Switch
+                                            size="small"
+                                            checked={Boolean(r.is_enabled)}
+                                            disabled={Boolean(r.is_legacy_schema) || loadingEvoLive}
+                                            checkedChildren="并行"
+                                            unCheckedChildren="停"
+                                            onChange={(checked) => handleToggleVaultStrategy(r.vault_id, checked, r.strategy_name)}
+                                          />
+                                          {r.is_active ? (
+                                            <Tag color="success" icon={<CheckCircleOutlined />} style={{ fontWeight: 600, margin: 0 }}>
+                                              主图聚焦
+                                            </Tag>
+                                          ) : (
+                                            <Button size="small" type="primary" ghost disabled={Boolean(r.is_legacy_schema)} loading={loadingEvoLive} onClick={() => handleSelectVaultStrategy(r.vault_id, r.strategy_name)}>
+                                              聚焦
+                                            </Button>
+                                          )}
+                                        </Space>
+                                      ),
                                     },
                                   ]}
                                 />
@@ -2096,16 +2123,21 @@ export default function App() {
                                 title={
                                   <Space wrap size={8}>
                                     <Text strong style={{ color: "#f8fafc" }}>示范模拟验收台</Text>
+                                    {lv?.enabled_strategies?.length ? (
+                                      <Tag color="purple">多策略并行中: {lv.enabled_strategies.length} 套</Tag>
+                                    ) : null}
                                     {lv?.active_strategy && (
-                                      <Tag color="purple">执行策略: {lv.active_strategy.strategy_name}</Tag>
+                                      <Tag color="cyan">主图聚焦: {lv.active_strategy.strategy_name}</Tag>
                                     )}
                                     {lv ? (
-                                      lv.feed_source === "MEXC_BINANCE_1M_LIVE" ? (
-                                        <Tag color="success">实时实盘 · 抹茶盘口 + 币安1m</Tag>
-                                      ) : lv.is_live_exchange ? (
-                                        <Tag color="success">实时实盘 · BINANCE_1M_LIVE</Tag>
+                                      lv.feed_health === "LIVE_OK" ? (
+                                        <Tag color="success">
+                                          实时增量 · {lv.ring_buffer_bars ? `${lv.ring_buffer_bars}根` : ""} · {lv.fetch_latency_ms ? `${Math.round(lv.fetch_latency_ms)}ms` : ""}
+                                        </Tag>
+                                      ) : lv.feed_health === "DEGRADED_RETRY" ? (
+                                        <Tag color="warning">网络瞬断 · 保留缓存等待恢复</Tag>
                                       ) : (
-                                        <Tag color="warning">离线回退 · LOCAL_1M_PARQUET</Tag>
+                                        <Tag color="warning">离线缓存 · {lv.feed_source}</Tag>
                                       )
                                     ) : null}
                                     {ld?.is_running ? (
@@ -2182,6 +2214,58 @@ export default function App() {
                                         </Row>
                                       }
                                     />
+
+                                    {/* Multi-Strategy Parallel Live Strip */}
+                                    {(lv.parallel_signals || []).length > 0 && (
+                                      <Row gutter={[8, 8]}>
+                                        {(lv.parallel_signals || []).map((ps: any) => {
+                                          const pSum = (lv.paper_account?.per_strategy_summary || []).find(
+                                            (x: any) => x.strategy_id === ps.vault_id
+                                          );
+                                          const isFoc = lv.active_strategy?.vault_id === ps.vault_id;
+                                          return (
+                                            <Col xs={24} md={12} key={ps.vault_id}>
+                                              <div
+                                                onClick={() => handleSelectVaultStrategy(ps.vault_id, ps.strategy_name)}
+                                                style={{
+                                                  padding: "8px 12px",
+                                                  borderRadius: 6,
+                                                  background: isFoc ? "#12263a" : "#0d1524",
+                                                  border: `1px solid ${isFoc ? "#38bdf8" : "#1e293b"}`,
+                                                  cursor: "pointer",
+                                                }}
+                                              >
+                                                <Row justify="space-between" align="middle" gutter={[6, 4]}>
+                                                  <Col>
+                                                    <Space size={6}>
+                                                      <Tag color={ps.holding_label === "5分钟" ? "cyan" : "purple"} style={{ margin: 0, fontSize: 10 }}>
+                                                        {ps.holding_label || "并行"}
+                                                      </Tag>
+                                                      <Text strong style={{ color: "#f1f5f9", fontSize: 12 }}>{ps.strategy_name}</Text>
+                                                    </Space>
+                                                  </Col>
+                                                  <Col>
+                                                    <Space size={6} className="tabular-nums" style={{ fontSize: 11 }}>
+                                                      <Tag color={ps.triggered?.length ? "success" : "default"} style={{ margin: 0, fontSize: 10 }}>
+                                                        {ps.status_text}
+                                                      </Tag>
+                                                      {pSum && (
+                                                        <Text style={{ color: valColor(pSum.total_pnl_usd), fontSize: 11 }}>
+                                                          持仓 {pSum.open_count} · 已平 {pSum.closed_count} · {fmtSigned(pSum.total_pnl_usd, 2, " USD")}
+                                                        </Text>
+                                                      )}
+                                                    </Space>
+                                                  </Col>
+                                                </Row>
+                                                <div style={{ marginTop: 4, fontSize: 11, color: "#94a3b8" }} className="tabular-nums">
+                                                  最强监控: <strong style={{ color: "#cbd5e1" }}>{ps.top_symbol}</strong> · {ps.top_metric_line}
+                                                </div>
+                                              </div>
+                                            </Col>
+                                          );
+                                        })}
+                                      </Row>
+                                    )}
 
                                     {/* 4-Coin Live MEXC + Binance Signal Strip */}
                                     <Row gutter={[10, 10]}>
